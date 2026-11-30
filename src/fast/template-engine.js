@@ -170,30 +170,51 @@ async function buildFromTemplate(templatePath, content, plan, outPath) {
     sXml = sXml.replace(/(<a:t[^>]*>)[^<]*Free\s*PPT\s*Templates[^<]*(<\/a:t>)/gi, '$1$2');
 
     if (k === 0) {
-      // Cover slide: replace URL, title, and subtitle
+      // Cover slide: hide ALLPPT vector badge and watermark URL
+      sXml = sXml.replace(/(<p:cNvPr[^>]*name="자유형: 도형 20"[\s\S]*?)<a:solidFill>[\s\S]*?<\/a:solidFill>/i, '$1<a:noFill/>');
       sXml = sXml.replace(/(<a:t[^>]*>)[^<]*free-powerpoint-templates-design\.com[^<]*(<\/a:t>)/gi, '$1$2');
+      
+      // Replace main title and subtitle with fitted font sizes
       sXml = sXml.replace(/(<a:t[^>]*>)(?:Free\s*|Corporate\s*|Business\s*|Strategy\s*|Leadership\s*|Title\s*|Presentation\s*|Modern\s*|Creative\s*)[^<]*(<\/a:t>)/i, `$1${titleText}$2`);
       sXml = sXml.replace(/(<a:t[^>]*>)(?:PPT Templates|Templates)[^<]*(<\/a:t>)/gi, '$1$2');
       sXml = sXml.replace(/(<a:t[^>]*>)[^<]*Insert the Subtitle[^<]*(<\/a:t>)/i, `$1${subtitleText}$2`);
+      sXml = sXml.replace(/sz="5400"/g, 'sz="3400"');
     } else if (k === 1) {
-      // Agenda slide
+      // Agenda slide: replace title
       sXml = sXml.replace(/(<a:t[^>]*>)(Agenda Style|Agenda|Contents|Table of Contents)(<\/a:t>)/i, `$1MUNDARIJA (REJA)$3`);
-      sXml = sXml.replace(/(<a:t[^>]*>)(SubTitle)(<\/a:t>)/i, '$1Reja bandlari$3');
-      let oIdx = 0;
+      
+      // Replace SubTitle with concise 1-word section headers
+      const sectionHeaders = ["KIRISH", "TAHLIL", "XULOSA"];
+      let secIdx = 0;
+      sXml = sXml.replace(/(<a:t[^>]*>)SubTitle(<\/a:t>)/gi, (m, p1, p2) => {
+        if (secIdx < sectionHeaders.length) {
+          return `${p1}${sectionHeaders[secIdx++]}${p2}`;
+        }
+        return `${p1}${p2}`;
+      });
+
+      // Replace items with outline points
+      let itIdx = 0;
       sXml = sXml.replace(/(<a:t[^>]*>)([^<]*(?:Easy to change colors|Modern PowerPoint|Get a modern|Lorem ipsum)[^<]*)(<\/a:t>)/gi, (m, p1, p2, p3) => {
-        if (oIdx < outlineItems.length) {
-          return `${p1}${outlineItems[oIdx++]}${p3}`;
+        if (itIdx < outlineItems.length) {
+          return `${p1}${outlineItems[itIdx++]}${p3}`;
         }
         return `${p1}${p3}`;
       });
     } else if (k === chosen.length - 1) {
-      // Thank you slide
+      // Thank you slide: set font size to 2600 so it fits in 1 clean line
+      sXml = sXml.replace(/sz="6000"/g, 'sz="2600"');
       sXml = sXml.replace(/(<a:t[^>]*>)(THANK YOU|Thank You|Questions|The End)(<\/a:t>)/gi, `$1E'tiboringiz uchun rahmat!$3`);
-      sXml = sXml.replace(/(<a:t[^>]*>)([^<]*Insert the Subtitle[^<]*)(<\/a:t>)/gi, `$1Savollar va takliflar uchun rahmat · Toshkent — 2026$3`);
+      sXml = sXml.replace(/(<a:t[^>]*>)[^<]*Insert the Subtitle[^<]*(<\/a:t>)/gi, `$1Savollar va takliflar uchun rahmat · Toshkent — 2026$2`);
     } else {
       // Middle content slide
       const cSlide = contentSlides[k] || contentSlides[k - 1] || {};
       const slideTitle = cSlide.title || `${k}-qism: Asosiy tahlil`;
+
+      // Scale title font size down to 2400 (24pt) so long titles never overflow into slide body
+      sXml = sXml.replace(/(<a:pPr[^>]*>[\s\S]*?<a:rPr[^>]*sz=")(\d+)("[\s\S]*?<a:t[^>]*>[^<]*(?:Infographic|Timeline|Column|Portfolio|Style)[^<]*<\/a:t>)/gi, (m, p1, oldSz, p3) => {
+        return `${p1}2400${p3}`;
+      });
 
       // Replace slide title
       sXml = sXml.replace(/(<a:t[^>]*>)([^<]*(?:Infographic Style|Timeline Style|Our Team Style|Portfolio Presentation|Column\s*Style|Columns\s*Style|Simple Portfolio|AWESOME\s*POWERPOINT|Style|Simple Desktop)[^<]*)(<\/a:t>)/i, `$1${slideTitle}$3`);
