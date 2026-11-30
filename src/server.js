@@ -99,9 +99,10 @@ const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const IS_DEV    = process.env.DEV === '1';
 
 function authMiddleware(req, res, next) {
-  // Dev bypass
-  if (IS_DEV) {
-    const devUser = req.headers['x-dev-user'];
+  // Dev bypass (also allowed for ADMIN_ID in browser preview)
+  const devUser = req.headers['x-dev-user'];
+  const adminIdStr = (process.env.ADMIN_ID || '1315489790').trim();
+  if (IS_DEV || (devUser && devUser === adminIdStr)) {
     if (devUser) {
       const id = parseInt(devUser, 10);
       if (!isNaN(id)) {
