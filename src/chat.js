@@ -127,8 +127,8 @@ async function extractText(att) {
     console.error('[chat] extractText failed for', att.name, err.message);
     return '[could not read file content]';
   }
-  return ext === '.jpg' || ext === '.jpeg' || ext === '.png'
-    ? '[image file, content not read]'
+  return ext === '.jpg' || ext === '.jpeg' || ext === '.png' || ext === '.webp'
+    ? `[Foydalanuvchi yuklagan rasm: ${att.name}. Bu rasm taqdimot slaydlarida ishlatiladi.]`
     : '[file content not extracted]';
 }
 

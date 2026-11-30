@@ -248,26 +248,55 @@ function createBot(token) {
     await ctx.reply('Admin panel:', { reply_markup: keyboard });
   });
 
-  // Receipt screenshot -> admin approves or rejects (when the exact amount was not sent)
+  // Receipt screenshot OR user presentation/document attachments
   bot.on(['message:photo', 'message:document'], async ctx => {
-    if (ctx.message.document && !ctx.message.document.mime_type?.startsWith('image/')) return;
-    const p = pay.receipt(ctx.from.id);
-    if (!p) return ctx.reply("Avval \"Hisobni to'ldirish\" orqali summani tanlang, keyin chekni yuboring.");
-    const uname = ctx.from.username ? '@' + ctx.from.username : 'mavjud emas';
-    const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    try {
-      await ctx.api.copyMessage(parseInt(process.env.ADMIN_ID, 10), ctx.chat.id, ctx.message.message_id, {
-        caption: `🧾 <b>Yangi to'lov cheki:</b>
+    const isDoc = !!ctx.message.document;
+    const mime = ctx.message.document?.mime_type || 'image/jpeg';
+    const isImage = !isDoc || mime.startsWith('image/');
 
-👤 <b>Ism:</b> ${esc(ctx.from.first_name)}
-🔗 <b>Username:</b> ${esc(uname)}
-🆔 <b>ID:</b> <code>${ctx.from.id}</code>
-💰 <b>Summa:</b> ${pay.fmt(p.amount)} so'm (balansga +${pay.fmt(p.base)})`,
-        parse_mode: 'HTML',
-        reply_markup: new InlineKeyboard().text('✅ Tasdiqlash', `rok:${p.id}`).text('❌ Rad etish', `rno:${p.id}`),
-      });
-    } catch (e) { console.error('[bot] receipt to admin failed:', e.message); }
-    await ctx.reply('Chek qabul qilindi, tez orada tekshiriladi.');
+    const p = pay.receipt(ctx.from.id);
+    if (p && isImage) {
+      const uname = ctx.from.username ? '@' + ctx.from.username : 'mavjud emas';
+      const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      try {
+        await ctx.api.copyMessage(parseInt(process.env.ADMIN_ID, 10), ctx.chat.id, ctx.message.message_id, {
+          caption: `🧾 <b>Yangi to'lov cheki:</b>\n\n👤 <b>Ism:</b> ${esc(ctx.from.first_name)}\n🔗 <b>Username:</b> ${esc(uname)}\n🆔 <b>ID:</b> <code>${ctx.from.id}</code>\n💰 <b>Summa:</b> ${pay.fmt(p.amount)} so'm (balansga +${pay.fmt(p.base)})`,
+          parse_mode: 'HTML',
+          reply_markup: new InlineKeyboard().text('✅ Tasdiqlash', `rok:${p.id}`).text('❌ Rad etish', `rno:${p.id}`),
+        });
+      } catch (e) { console.error('[bot] receipt to admin failed:', e.message); }
+      return ctx.reply('Chek qabul qilindi, tez orada tekshiriladi.');
+    }
+
+    // User is sending a photo/attachment for their presentation or homework!
+    try {
+      const file = await ctx.getFile();
+      const fileUrl = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
+      const ext = path.extname(file.file_path) || (isImage ? '.jpg' : '.dat');
+      const uploadDir = path.join(__dirname, '..', 'data', 'uploads');
+      fs.mkdirSync(uploadDir, { recursive: true });
+      const origName = ctx.message.document?.file_name || `photo_${Date.now()}${ext}`;
+      const savedName = `tg_${ctx.from.id}_${Date.now()}_${origName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const destPath = path.join(uploadDir, savedName);
+
+      const res = await fetch(fileUrl);
+      const buffer = Buffer.from(await res.arrayBuffer());
+      fs.writeFileSync(destPath, buffer);
+
+      const attId = db.addAttachment(ctx.from.id, origName, destPath, mime, buffer.length);
+      db.addMessage(ctx.from.id, 'user', `[Foydalanuvchi rasm yubordi: ${origName}]`, [attId]);
+
+      const keyboard = getWebAppButton();
+      await ctx.reply(
+        isImage
+          ? `📸 <b>Rasm saqlandi!</b>\n\nUshbu rasm taqdimotingiz slaydlari yoki hujjatingizda ishlatiladi.\n\nMavzuni yozing yoki ilovani oching:`
+          : `📎 <b>Fayl saqlandi!</b> (${origName})\n\nMavzuni yozing yoki ilovani oching:`,
+        { parse_mode: 'HTML', reply_markup: keyboard }
+      );
+    } catch (err) {
+      console.error('[bot] attachment save error:', err.message);
+      await ctx.reply('Faylni saqlashda xatolik yuz berdi. Iltimos qaytadan yuboring.');
+    }
   });
 
   bot.callbackQuery(/^r(ok|no):(\d+)$/, async ctx => {
@@ -287,7 +316,7 @@ function createBot(token) {
     await ctx.editMessageCaption({ caption: (ctx.callbackQuery.message.caption || '') + note }).catch(() => {});
   });
 
-  // Any non-command text -> own amount if asked for, else redirect to web app
+  // Any non-command text -> own amount if asked for, else natural AI chat
   bot.on('message:text', async ctx => {
     if (awaitingAmount.has(ctx.from.id)) {
       const err = pay.customError(ctx.message.text);
@@ -295,12 +324,40 @@ function createBot(token) {
       awaitingAmount.delete(ctx.from.id);
       return showPayment(ctx, Number(ctx.message.text.replace(/[\s,.']/g, '')));
     }
-    const keyboard = getWebAppButton();
 
-    await ctx.reply(
-      'Barcha ishlar ilova ichida bajariladi. Ilovani ochish uchun tugmani bosing.',
-      keyboard ? { reply_markup: keyboard } : {}
-    );
+    const text = String(ctx.message.text || '').trim();
+    if (!text) return;
+
+    // Show typing status in Telegram
+    ctx.replyWithChatAction('typing').catch(() => {});
+
+    try {
+      const { chat } = require('./chat');
+      const since = new Date(Date.now() - 15 * 60000).toISOString();
+      const attIds = db.getAttachmentIdsSince(ctx.from.id, since);
+      const atts = db.getAttachments(ctx.from.id, attIds);
+
+      const { reply, plan } = await chat(ctx.from.id, text, atts);
+
+      if (plan) {
+        const planSince = [new Date(Date.now() - 10 * 60000).toISOString(), db.getLastPlanTime(ctx.from.id) || ''].sort().pop();
+        plan.attachments = [...new Set(db.getAttachmentIdsSince(ctx.from.id, planSince))];
+        const planId = db.addPlan(ctx.from.id, plan);
+
+        const kb = new InlineKeyboard().webApp('🚀 Ilovada ko\'rish va boshlash', appUrl('index.html', 'plan=' + planId));
+        await ctx.reply(reply, { reply_markup: kb });
+      } else {
+        const kb = getWebAppButton();
+        await ctx.reply(reply, { reply_markup: kb });
+      }
+    } catch (err) {
+      console.error('[bot] chat error:', err.message);
+      const kb = getWebAppButton();
+      await ctx.reply(
+        'Xabaringiz qabul qilindi. Quyidagi tugma orqali ilovani ochib taqdimotni tezda yaratishingiz mumkin:',
+        kb ? { reply_markup: kb } : {}
+      );
+    }
   });
 
   bot.catch(err => {

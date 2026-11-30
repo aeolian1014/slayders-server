@@ -18,17 +18,66 @@ async function makeFastPresentation(plan, jobDir, jobId, attachText = '') {
   fs.mkdirSync(out, { recursive: true });
 
   const deadline = t0 + PICTURE_DEADLINE_S * 1000;
+  // Check for user-provided input images in jobDir/inputs
+  const userImages = [];
+  const inDir = path.join(jobDir, 'inputs');
+  if (fs.existsSync(inDir)) {
+    const files = fs.readdirSync(inDir);
+    for (const f of files) {
+      const ext = path.extname(f).toLowerCase();
+      if (['.jpg', '.jpeg', '.png', '.webp', '.bmp'].includes(ext)) {
+        userImages.push(path.join(inDir, f));
+      }
+    }
+  }
+
   // pictures start at second 0 (own tiny prompt call) while the content is being written
   const picsP = writeImagePrompts(plan, jobDir).then(list => (list ? makePictures(list, jobDir, deadline) : null)).catch(() => null);
-  const content = await writeContent(plan, jobDir, attachText);
+  const content = await writeContent(plan, jobDir, attachText, userImages.length);
   const tContent = sec(t0);
-  fs.writeFileSync(path.join(jobDir, 'content.json'), JSON.stringify(content, null, 1));
 
   const tp = Date.now();
   let pictures = await picsP;
   
   pictures = pictures || {};
   const tPics = sec(tp);
+
+  // If user provided photos, prioritize them over AI generated images
+  if (userImages.length > 0) {
+    console.log(`[fast] job ${jobId}: integrating ${userImages.length} user-provided image(s)`);
+    const prioritySlots = ['img2', 'img3', 'img5', 'img6', 'img1', 'img4'];
+    userImages.forEach((imgPath, idx) => {
+      const slot = prioritySlots[idx % prioritySlots.length];
+      pictures[slot] = imgPath;
+    });
+
+    // Ensure at least one or more middle slides use split_image with the user image
+    const imageSlotsInUse = new Set(content.slides.map(s => s.image).filter(Boolean));
+    userImages.forEach((_, idx) => {
+      const slot = prioritySlots[idx % prioritySlots.length];
+      if (!imageSlotsInUse.has(slot)) {
+        const slideIdx = content.slides.findIndex((s, i) => i >= 2 && i < content.slides.length - 1 && s.layout !== 'split_image' && s.layout !== 'quote_image');
+        if (slideIdx !== -1) {
+          const s = content.slides[slideIdx];
+          const pts = (s.cards || s.steps || []).map(c => ({ t: c.t || '', d: c.d || '' }));
+          if (pts.length < 2) {
+            pts.push({ t: s.title || 'Asosiy tushuncha', d: 'Mavzu bo\'yicha amaliy tahlil va ko\'rsatkichlar' });
+            pts.push({ t: 'Amaliy ahamiyati', d: 'O\'quv va amaliyot jarayonida qo\'llanilishi' });
+          }
+          content.slides[slideIdx] = {
+            layout: 'split_image',
+            kicker: s.kicker || 'TAHLIL',
+            title: s.title || plan.title || 'Mavzu tahlili',
+            points: pts.slice(0, 3),
+            image: slot,
+          };
+          imageSlotsInUse.add(slot);
+        }
+      }
+    });
+  }
+
+  fs.writeFileSync(path.join(jobDir, 'content.json'), JSON.stringify(content, null, 1));
 
   const tr = Date.now();
   // PPTX templates disabled for now per user request (preserved in repo for future work)

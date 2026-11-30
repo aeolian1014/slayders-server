@@ -14,10 +14,13 @@ function sizeToCount(size) {
   return Math.max(8, Math.min(20, n));
 }
 
-function buildPrompt(plan, count, attachText) {
+function buildPrompt(plan, count, attachText, userImagesCount = 0) {
   const year = new Date().getFullYear();
+  const userImgHint = userImagesCount > 0
+    ? `\nMUHIM: Foydalanuvchi taqdimot uchun ${userImagesCount} ta rasm yuklagan. Taqdimot ichida kamida ${Math.min(userImagesCount, 3)} ta slaydni "split_image" layoutida ("image": "img2", "img3" va h.k.) qilib yozing, shunda yuklangan rasmlar taqdimot slaydlarida aks etadi.\n`
+    : '';
   return `You are an expert Uzbek university presentation writer. Write the full content of a student presentation as ONE strict JSON object. Output ONLY the JSON, no markdown, no commentary.
-
+${userImgHint}
 ORDER:
 - Topic: ${plan.topic || plan.title}
 - Subject (fan): ${plan.subject || ''}
@@ -178,9 +181,9 @@ function salvage(text) {
   return slides.length >= 6 ? { slides } : null;
 }
 
-async function writeContent(plan, jobDir, attachText) {
+async function writeContent(plan, jobDir, attachText, userImagesCount = 0) {
   const count = sizeToCount(plan.size);
-  const prompt = buildPrompt(plan, count, attachText);
+  const prompt = buildPrompt(plan, count, attachText, userImagesCount);
   // flash-high "thinks" for 90 s+ and times out (measured); flash-medium answers in ~40 s but is sometimes slow:
   // so a second identical call is started as a hedge if the first one is not back after HEDGE_S; first valid answer wins.
   const HEDGE_S = 50;
