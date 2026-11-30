@@ -77,8 +77,9 @@ const app = express();
 // The Mini App is served from GitHub Pages, so the API is cross-origin.
 const WEBAPP_ORIGIN = 'https://aeolian1014.github.io';
 app.use((req, res, next) => {
-  if (req.headers.origin === WEBAPP_ORIGIN) {
-    res.set('Access-Control-Allow-Origin', WEBAPP_ORIGIN);
+  const origin = req.headers.origin;
+  if (origin && (origin === WEBAPP_ORIGIN || origin.endsWith('.github.io') || origin.includes('localhost') || origin.includes('127.0.0.1'))) {
+    res.set('Access-Control-Allow-Origin', origin);
     res.set('Access-Control-Allow-Headers', 'Content-Type, X-Init-Data, X-Dev-User, X-Admin-Key');
     res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.set('Vary', 'Origin');
@@ -499,7 +500,7 @@ if (!BOT_TOKEN) {
   (async () => {
     // Start tunnel or use cloud URL
     try {
-      let tunnelUrl = process.env.RENDER_EXTERNAL_URL || process.env.CLOUD_URL;
+      let tunnelUrl = process.env.RENDER_EXTERNAL_URL || process.env.CLOUD_URL || (process.env.RENDER ? 'https://slayders-server.onrender.com' : null);
 
       if (!tunnelUrl) {
         const cloudflared = require('cloudflared');
