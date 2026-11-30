@@ -31,8 +31,10 @@ async function makeFastPresentation(plan, jobDir, jobId, attachText = '') {
   const tPics = sec(tp);
 
   const tr = Date.now();
+  // PPTX templates disabled for now per user request (preserved in repo for future work)
+  const USE_PPTX_TEMPLATES = false;
   const tmplEngine = require('./template-engine');
-  const tmplKey = plan.templateId || plan.template;
+  const tmplKey = USE_PPTX_TEMPLATES ? (plan.templateId || plan.template) : null;
   const tmplInfo = (tmplKey && tmplKey !== 'ai_auto' && tmplKey !== 'auto') ? tmplEngine.findTemplate(tmplKey) : null;
 
   if (tmplInfo) {

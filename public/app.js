@@ -1141,12 +1141,7 @@ function renderTemplateCarousel() {
 function showTemplatePicker(show) {
   const $el = document.getElementById('template-carousel');
   if ($el) {
-    if (show) {
-      $el.classList.remove('hidden');
-      renderTemplateCarousel();
-    } else {
-      $el.classList.add('hidden');
-    }
+    $el.classList.add('hidden');
   }
 }
 
@@ -1240,17 +1235,6 @@ function renderPlanCard(plan, disabled = false) {
   const fields = document.createElement('div');
   fields.className = 'plan-fields';
   const json = plan.json || plan; // handle both shapes
-  if (json.kind === 'prezentatsiya') {
-    const chosenTmpl = SLIDE_TEMPLATES.find(t => t.id === (state.selectedTemplate || json.templateId || 'auto')) || SLIDE_TEMPLATES[0];
-    const tmplLbl = document.createElement('span');
-    tmplLbl.className = 'plan-field-label';
-    tmplLbl.textContent = 'Shablon:';
-    const tmplVal = document.createElement('span');
-    tmplVal.className = 'plan-field-value';
-    tmplVal.textContent = chosenTmpl.name;
-    fields.appendChild(tmplLbl);
-    fields.appendChild(tmplVal);
-  }
   for (const [key, label] of Object.entries(PLAN_FIELD_LABELS)) {
     const val = json[key] || plan[key];
     if (!val) continue;
