@@ -1586,6 +1586,41 @@ body {
   text-transform: lowercase;
 }
 
+.template-category-tabs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 0 0 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.template-category-tabs::-webkit-scrollbar {
+  display: none;
+}
+.tmpl-cat-btn {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--tg-hint, #8a8a8e);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+.tmpl-cat-btn:hover {
+  color: #fff;
+  border-color: rgba(108, 92, 231, 0.4);
+}
+.tmpl-cat-btn.active {
+  background: #6C5CE7;
+  color: #ffffff;
+  border-color: #6C5CE7;
+  box-shadow: 0 2px 6px rgba(108, 92, 231, 0.4);
+}
+
 .template-cards-scroll {
   display: flex;
   gap: 8px;

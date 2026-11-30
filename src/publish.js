@@ -32,12 +32,19 @@ async function gh(method, url, body) {
 
 async function putFile(file, buf, message) {
   const url = `/repos/${OWNER}/${REPO}/contents/${encodeURIComponent(file).replace(/%2F/g, '/')}`;
-  const cur = await gh('GET', url);
-  const sha = cur.status === 200 ? cur.data.sha : undefined;
+  let cur = await gh('GET', url + '?t=' + Date.now());
+  let sha = cur.status === 200 ? cur.data.sha : undefined;
   // git blob sha: skip the commit when the content is unchanged
   const blobSha = crypto.createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
   if (sha === blobSha) return false;
-  const r = await gh('PUT', url, { message, content: buf.toString('base64'), sha });
+  let r = await gh('PUT', url, { message, content: buf.toString('base64'), sha });
+  if (r.status === 409) {
+    // Retry once with fresh SHA
+    await new Promise(res => setTimeout(res, 1000));
+    cur = await gh('GET', url + '?t=' + Date.now());
+    sha = cur.status === 200 ? cur.data.sha : undefined;
+    r = await gh('PUT', url, { message, content: buf.toString('base64'), sha });
+  }
   if (r.status >= 300) throw new Error(`PUT ${file}: ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`);
   return true;
 }
@@ -50,12 +57,25 @@ async function ensureRepo() {
   await gh('POST', `/repos/${OWNER}/${REPO}/pages`, { source: { branch: 'main', path: '/' } });
 }
 
+function getAllFiles(dir, base = '') {
+  let results = [];
+  for (const item of fs.readdirSync(dir)) {
+    const full = path.join(dir, item);
+    const rel = base ? base + '/' + item : item;
+    if (fs.statSync(full).isDirectory()) {
+      results = results.concat(getAllFiles(full, rel));
+    } else {
+      results.push({ rel, full });
+    }
+  }
+  return results;
+}
+
 async function publishSite() {
   await ensureRepo();
   let changed = 0;
-  for (const f of fs.readdirSync(PUBLIC_DIR)) {
-    const p = path.join(PUBLIC_DIR, f);
-    if (fs.statSync(p).isFile() && await putFile(f, fs.readFileSync(p), 'Update ' + f)) changed++;
+  for (const { rel, full } of getAllFiles(PUBLIC_DIR)) {
+    if (await putFile(rel, fs.readFileSync(full), 'Update ' + rel)) changed++;
   }
   return changed;
 }

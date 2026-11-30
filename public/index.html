@@ -13,7 +13,7 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/motion@11.18.2/dist/motion.js"></script>
   <!-- bump ?v= after changing app.css/app.js so Telegram drops its cached copy -->
-  <link rel="stylesheet" href="app.css?v=8" />
+  <link rel="stylesheet" href="app.css?v=9" />
 </head>
 <body>
   <div id="app">
@@ -80,6 +80,15 @@
             <span class="template-head-current" id="template-active-badge">✨ AI Avto</span>
           </div>
           <span class="template-head-hint">ixtiyoriy</span>
+        </div>
+        <div class="template-category-tabs" id="template-category-tabs" role="tablist" aria-label="Shablon kategoriyalari">
+          <button type="button" class="tmpl-cat-btn active" data-cat="all">Barchasi</button>
+          <button type="button" class="tmpl-cat-btn" data-cat="Business">💼 Biznes</button>
+          <button type="button" class="tmpl-cat-btn" data-cat="Education">🎓 Ta'lim</button>
+          <button type="button" class="tmpl-cat-btn" data-cat="Technology">💻 IT</button>
+          <button type="button" class="tmpl-cat-btn" data-cat="Medical">🏥 Tibbiyot</button>
+          <button type="button" class="tmpl-cat-btn" data-cat="Finance">📈 Moliya</button>
+          <button type="button" class="tmpl-cat-btn" data-cat="Modern">✨ Trend</button>
         </div>
         <div class="template-cards-scroll" id="template-scroll" role="radiogroup" aria-label="Slayd shablonlari">
           <!-- Cards injected by app.js -->
@@ -351,6 +360,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

@@ -400,7 +400,12 @@ app.post('/api/plan/:id/start', (req, res) => {
     } else if (usedRefCredit) {
       db.useReferralCredit(req.userId);
     }
-    db.db.prepare('UPDATE plans SET json=? WHERE id=?').run(JSON.stringify({ ...plan.json, size: sizeText(kind, tier, slides) || plan.json.size }), planId);
+    const templateId = req.body?.templateId || req.body?.template || plan.json?.templateId || null;
+    db.db.prepare('UPDATE plans SET json=? WHERE id=?').run(JSON.stringify({
+      ...plan.json,
+      size: sizeText(kind, tier, slides) || plan.json.size,
+      templateId
+    }), planId);
   }
 
   db.setPlanStatus(planId, 'started');

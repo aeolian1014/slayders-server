@@ -601,62 +601,411 @@ function showExamples(svc) {
 // ── Presentation Template Picker (Optional Carousel & Preview Modal) ──
 const SLIDE_TEMPLATES = [
   {
-    id: 'auto',
-    name: '✨ AI Avto',
-    badge: 'Tavsiya',
-    isAi: true,
-    desc: 'Mavzuingiz mazmuniga qarab sun\'iy intellekt eng mos ranglar, shriftlar va vizual bloklarni avtomatik tanlaydi. Har qanday mavzuga 100% mos keladi.',
-    tags: ['Barcha fanlar', 'Avtomatik moslashuv', 'Optimal tanlov']
+    "id": "auto",
+    "name": "✨ AI Avto",
+    "category": "all",
+    "badge": "Tavsiya",
+    "isAi": true,
+    "desc": "Mavzuingiz mazmuniga qarab sun'iy intellekt eng mos ranglar, shriftlar va vizual bloklarni avtomatik tanlaydi. Har qanday mavzuga 100% mos keladi.",
+    "tags": [
+      "Barcha fanlar",
+      "Avtomatik moslashuv",
+      "Optimal tanlov"
+    ]
   },
   {
-    id: 'biznes',
-    name: 'Biznes & Moliya',
-    badge: 'Rasmiy',
-    img: 'ex-prezentatsiya-3.jpg',
-    desc: 'To\'q ko\'k, toza kulrang va oltin aksentlar. Jadvallar, moliyaviy hisobotlar va biznes loyihalar uchun qat\'iy, jiddiy va professional uslub.',
-    tags: ['Iqtisodiyot', 'Menejment', 'Bank ishi', 'Biznes reja']
+    "id": "business_business_growth_strategy_powerpoint_templates",
+    "name": "Business Growth Strategy",
+    "category": "Business",
+    "badge": "Biznes",
+    "img": "templates-preview/business_business_growth_strategy_powerpoint_templates.jpeg",
+    "pptx": "templates/Business/Business Growth Strategy PowerPoint Templates.pptx",
+    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Business",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
   },
   {
-    id: 'neon',
-    name: 'Zamonaviy Neon',
-    badge: 'Trend',
-    img: 'ex-prezentatsiya-1.jpg',
-    desc: 'Chuqur qora fon, yorqin kiber va neon ko\'k ranglar. Taqdimotni tomoshabinlar yodida qoladigan darajada zamonaviy va jonli qiladi.',
-    tags: ['IT & Dasturlash', 'Startaplar', 'Kiberxavfsizlik', 'Sun\'iy intellekt']
+    "id": "business_strategic_corporate_leadership_powerpoint_templates",
+    "name": "Strategic corporate Leadership",
+    "category": "Business",
+    "badge": "Biznes",
+    "img": "templates-preview/business_strategic_corporate_leadership_powerpoint_templates.jpeg",
+    "pptx": "templates/Business/Strategic corporate Leadership PowerPoint Templates.pptx",
+    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Business",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
   },
   {
-    id: 'editorial',
-    name: 'Editorial Elegance',
-    badge: 'Zamonaviy',
-    img: 'ex-prezentatsiya-2.jpg',
-    desc: 'Jurnal va xalqaro maqolalar uslubidagi nafis dizayn. Katta o\'qilishi oson sarlavhalar va qulay estetik matn bloklari.',
-    tags: ['Adabiyot', 'Falsafa', 'Tarix', 'Ijtimoiy fanlar']
+    "id": "business_unlocking_business_potential_powerpoint_templates",
+    "name": "Unlocking Business Potential",
+    "category": "Business",
+    "badge": "Biznes",
+    "img": "templates-preview/business_unlocking_business_potential_powerpoint_templates.jpeg",
+    "pptx": "templates/Business/Unlocking Business Potential PowerPoint Templates.pptx",
+    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Business",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
   },
   {
-    id: 'blueprint',
-    name: 'Blueprint & Texnika',
-    badge: 'Aniq',
-    img: 'ex-prezentatsiya-4.jpg',
-    desc: 'Muhandislik chizmalari va gridlar uslubi. Sxemalar, texnik parametrlar va aniq hisob-kitoblarni taqdim etish uchun mukammal.',
-    tags: ['Muhandislik', 'Qurilish', 'Fizika', 'Mexanika']
+    "id": "business_user_centric_innovation_powerpoint_templates",
+    "name": "User-Centric Innovation",
+    "category": "Business",
+    "badge": "Biznes",
+    "img": "templates-preview/business_user_centric_innovation_powerpoint_templates.jpeg",
+    "pptx": "templates/Business/User-Centric Innovation PowerPoint Templates.pptx",
+    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Business",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
   },
   {
-    id: 'minimal',
-    name: 'Oq Minimalizm',
-    badge: 'Klassik',
-    img: 'ex-prezentatsiya-5.jpg',
-    desc: 'Oq fon, yuqori sifatli tipografika, ortiqcha bezaklarsiz toza va oson qabul qilinadigan qat\'iy akademik format.',
-    tags: ['Diplom ishi', 'Dissertatsiya', 'Ilmiy konferensiya']
+    "id": "education_back_to_school_journey_powerpoint_templates",
+    "name": "Back to School Journey",
+    "category": "Education",
+    "badge": "Ta'lim",
+    "img": "templates-preview/education_back_to_school_journey_powerpoint_templates.jpeg",
+    "pptx": "templates/Education/Back to School Journey PowerPoint Templates.pptx",
+    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Education",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
   },
   {
-    id: 'infografik',
-    name: 'Icon & Infografika',
-    badge: 'Interaktiv',
-    img: 'ex-prezentatsiya-6.jpg',
-    desc: 'Belgilar, kartochkalar, statistik raqamlar va infografik elementlar orqali murakkab mavzularni oson tushuntiruvchi uslub.',
-    tags: ['Marketing', 'Statistika', 'Sotsiologiya', 'Taqdimotlar']
+    "id": "education_creative_learning_growth_powerpoint_templates",
+    "name": "Creative Learning Growth",
+    "category": "Education",
+    "badge": "Ta'lim",
+    "img": "templates-preview/education_creative_learning_growth_powerpoint_templates.jpeg",
+    "pptx": "templates/Education/Creative Learning Growth PowerPoint Templates.pptx",
+    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Education",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
   },
+  {
+    "id": "education_creative_steam_education_powerpoint_templates",
+    "name": "Creative STEAM Education",
+    "category": "Education",
+    "badge": "Ta'lim",
+    "img": "templates-preview/education_creative_steam_education_powerpoint_templates.jpeg",
+    "pptx": "templates/Education/Creative STEAM Education PowerPoint Templates.pptx",
+    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Education",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "education_digital_innovation_learning_powerpoint_templates",
+    "name": "Digital Innovation Learning",
+    "category": "Education",
+    "badge": "Ta'lim",
+    "img": "templates-preview/education_digital_innovation_learning_powerpoint_templates.jpeg",
+    "pptx": "templates/Education/Digital Innovation Learning PowerPoint Templates.pptx",
+    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Education",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "education_inspiring_knowledge_learning_powerpoint_templates",
+    "name": "Inspiring Knowledge Learning",
+    "category": "Education",
+    "badge": "Ta'lim",
+    "img": "templates-preview/education_inspiring_knowledge_learning_powerpoint_templates.jpeg",
+    "pptx": "templates/Education/Inspiring Knowledge Learning PowerPoint Templates.pptx",
+    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Education",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "finance_economical_stock_trading_powerpoint_templates",
+    "name": "Economical Stock Trading",
+    "category": "Finance",
+    "badge": "Moliya",
+    "img": "templates-preview/finance_economical_stock_trading_powerpoint_templates.jpeg",
+    "pptx": "templates/Finance/Economical Stock Trading PowerPoint Templates.pptx",
+    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Finance",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "finance_financial_growth_rocket_powerpoint_templates",
+    "name": "Financial Growth Rocket",
+    "category": "Finance",
+    "badge": "Moliya",
+    "img": "templates-preview/finance_financial_growth_rocket_powerpoint_templates.jpeg",
+    "pptx": "templates/Finance/Financial Growth Rocket PowerPoint Templates.pptx",
+    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Finance",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "finance_financial_security_powerpoint_templates",
+    "name": "Financial Security",
+    "category": "Finance",
+    "badge": "Moliya",
+    "img": "templates-preview/finance_financial_security_powerpoint_templates.jpeg",
+    "pptx": "templates/Finance/Financial Security PowerPoint Templates.pptx",
+    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Finance",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "finance_next_gen_ai_finance_powerpoint_templates",
+    "name": "Next-Gen AI Finance",
+    "category": "Finance",
+    "badge": "Moliya",
+    "img": "templates-preview/finance_next_gen_ai_finance_powerpoint_templates.jpeg",
+    "pptx": "templates/Finance/Next-Gen AI Finance PowerPoint Templates.pptx",
+    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Finance",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "medical_digital_healthcare_powerpoint_templates",
+    "name": "Digital Healthcare",
+    "category": "Medical",
+    "badge": "Tibbiyot",
+    "img": "templates-preview/medical_digital_healthcare_powerpoint_templates.jpeg",
+    "pptx": "templates/Medical/Digital Healthcare PowerPoint Templates.pptx",
+    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Medical",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "medical_humanity_heartbeat_powerpoint_templates",
+    "name": "Humanity Heartbeat",
+    "category": "Medical",
+    "badge": "Tibbiyot",
+    "img": "templates-preview/medical_humanity_heartbeat_powerpoint_templates.jpeg",
+    "pptx": "templates/Medical/Humanity Heartbeat PowerPoint Templates.pptx",
+    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Medical",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "medical_mental_health_powerpoint_templates",
+    "name": "Mental Health",
+    "category": "Medical",
+    "badge": "Tibbiyot",
+    "img": "templates-preview/medical_mental_health_powerpoint_templates.jpeg",
+    "pptx": "templates/Medical/Mental Health PowerPoint Templates.pptx",
+    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Medical",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "medical_modern_healthcare_solutions_powerpoint_templates",
+    "name": "Modern Healthcare Solutions",
+    "category": "Medical",
+    "badge": "Tibbiyot",
+    "img": "templates-preview/medical_modern_healthcare_solutions_powerpoint_templates.jpeg",
+    "pptx": "templates/Medical/Modern Healthcare Solutions PowerPoint Templates.pptx",
+    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Medical",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "modern_dynamic_abstract_flow_powerpoint_templates",
+    "name": "Dynamic Abstract Flow",
+    "category": "Modern",
+    "badge": "Trend",
+    "img": "templates-preview/modern_dynamic_abstract_flow_powerpoint_templates.jpeg",
+    "pptx": "templates/Modern/Dynamic Abstract Flow PowerPoint Templates.pptx",
+    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Modern",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "modern_luxury_flow_lines_powerpoint_templates",
+    "name": "Luxury Flow Lines",
+    "category": "Modern",
+    "badge": "Trend",
+    "img": "templates-preview/modern_luxury_flow_lines_powerpoint_templates.jpeg",
+    "pptx": "templates/Modern/Luxury Flow Lines PowerPoint Templates.pptx",
+    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Modern",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "modern_mobile_control_drone_powerpoint_templates",
+    "name": "Mobile Control Drone",
+    "category": "Modern",
+    "badge": "Trend",
+    "img": "templates-preview/modern_mobile_control_drone_powerpoint_templates.jpeg",
+    "pptx": "templates/Modern/Mobile Control Drone PowerPoint Templates.pptx",
+    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Modern",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "modern_strategic_corporate_leadership_powerpoint_templates",
+    "name": "Strategic corporate Leadership",
+    "category": "Modern",
+    "badge": "Trend",
+    "img": "templates-preview/modern_strategic_corporate_leadership_powerpoint_templates.jpeg",
+    "pptx": "templates/Modern/Strategic corporate Leadership PowerPoint Templates.pptx",
+    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Modern",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "technology_artificial_intelligence_innovation_powerpoint_templates",
+    "name": "Artificial Intelligence Innovation",
+    "category": "Technology",
+    "badge": "IT & Texnologiya",
+    "img": "templates-preview/technology_artificial_intelligence_innovation_powerpoint_templates.jpeg",
+    "pptx": "templates/Technology/Artificial Intelligence Innovation PowerPoint Templates.pptx",
+    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Technology",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "technology_big_data_massive_flow_powerpoint_templates",
+    "name": "Big Data Massive Flow",
+    "category": "Technology",
+    "badge": "IT & Texnologiya",
+    "img": "templates-preview/technology_big_data_massive_flow_powerpoint_templates.jpeg",
+    "pptx": "templates/Technology/Big Data Massive Flow PowerPoint Templates.pptx",
+    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Technology",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "technology_biometric_authentication_cybersecurity_powerpoint_templates",
+    "name": "Biometric Authentication Cybersecurity",
+    "category": "Technology",
+    "badge": "IT & Texnologiya",
+    "img": "templates-preview/technology_biometric_authentication_cybersecurity_powerpoint_templates.jpeg",
+    "pptx": "templates/Technology/Biometric Authentication Cybersecurity PowerPoint Templates.pptx",
+    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Technology",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "technology_cloud_computing_data_management_powerpoint_templates",
+    "name": "Cloud Computing Data Management",
+    "category": "Technology",
+    "badge": "IT & Texnologiya",
+    "img": "templates-preview/technology_cloud_computing_data_management_powerpoint_templates.jpeg",
+    "pptx": "templates/Technology/Cloud Computing Data Management PowerPoint Templates.pptx",
+    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Technology",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  },
+  {
+    "id": "technology_social_media_people_powerpoint_templates",
+    "name": "Social Media People",
+    "category": "Technology",
+    "badge": "IT & Texnologiya",
+    "img": "templates-preview/technology_social_media_people_powerpoint_templates.jpeg",
+    "pptx": "templates/Technology/Social Media People PowerPoint Templates.pptx",
+    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
+    "tags": [
+      "Technology",
+      "16:9 HD",
+      "PowerPoint",
+      "Zamonaviy"
+    ]
+  }
 ];
+
+let currentTemplateCategory = 'all';
 
 function openTemplateModal(t) {
   const $modal = document.getElementById('template-modal');
@@ -687,16 +1036,7 @@ function openTemplateModal(t) {
     state.selectedTemplate = t.id;
     haptic('medium');
     closeTemplateModal();
-    const $track = document.getElementById('template-scroll');
-    const $badge = document.getElementById('template-active-badge');
-    if ($track) {
-      $track.querySelectorAll('.template-card').forEach(c => {
-        const active = c.getAttribute('data-id') === t.id;
-        c.classList.toggle('active', active);
-        c.setAttribute('aria-checked', String(active));
-      });
-    }
-    if ($badge) $badge.textContent = t.name;
+    updateTemplateActiveUI();
     $input?.focus();
   };
 
@@ -708,15 +1048,31 @@ function closeTemplateModal() {
   if ($modal) $modal.classList.add('hidden');
 }
 
-function renderTemplateCarousel() {
-  const $track = document.getElementById('template-scroll');
+function updateTemplateActiveUI() {
+  const t = SLIDE_TEMPLATES.find(x => x.id === (state.selectedTemplate || 'auto')) || SLIDE_TEMPLATES[0];
   const $badge = document.getElementById('template-active-badge');
+  if ($badge) $badge.textContent = t.name;
+
+  const $track = document.getElementById('template-scroll');
+  if ($track) {
+    $track.querySelectorAll('.template-card').forEach(c => {
+      const active = c.getAttribute('data-id') === t.id;
+      c.classList.toggle('active', active);
+      c.setAttribute('aria-checked', String(active));
+    });
+  }
+}
+
+function renderTemplateCards() {
+  const $track = document.getElementById('template-scroll');
   if (!$track) return;
 
-  if (!state.selectedTemplate) state.selectedTemplate = 'auto';
+  const filtered = currentTemplateCategory === 'all'
+    ? SLIDE_TEMPLATES
+    : SLIDE_TEMPLATES.filter(t => t.category === 'all' || t.category === currentTemplateCategory);
 
-  $track.innerHTML = SLIDE_TEMPLATES.map(t => {
-    const isActive = t.id === state.selectedTemplate;
+  $track.innerHTML = filtered.map(t => {
+    const isActive = t.id === (state.selectedTemplate || 'auto');
     const preview = t.isAi
       ? `<div class="template-card-ai-preview"><span class="template-ai-icon">✨</span><span class="template-ai-sub">Avtomatik</span></div>`
       : `<img src="${t.img}" alt="${t.name}" loading="lazy">`;
@@ -740,12 +1096,11 @@ function renderTemplateCarousel() {
     `;
   }).join('');
 
-  // Wire events
+  // Wire card events
   $track.querySelectorAll('.template-card').forEach(card => {
     const id = card.getAttribute('data-id');
     const t = SLIDE_TEMPLATES.find(x => x.id === id);
 
-    // Clicking the circular eye button opens detail modal
     const viewBtn = card.querySelector('.template-card-eye-btn');
     if (viewBtn) {
       viewBtn.addEventListener('click', e => {
@@ -754,22 +1109,33 @@ function renderTemplateCarousel() {
       });
     }
 
-    // Clicking anywhere on card selects it
     card.addEventListener('click', () => {
       state.selectedTemplate = id;
       haptic('light');
-      $track.querySelectorAll('.template-card').forEach(c => {
-        const active = c.getAttribute('data-id') === id;
-        c.classList.toggle('active', active);
-        c.setAttribute('aria-checked', String(active));
-      });
-      if ($badge && t) $badge.textContent = t.name;
+      updateTemplateActiveUI();
     });
   });
 
-  // Modal close handlers (idempotent)
-  document.getElementById('tmpl-modal-close')?.addEventListener('click', closeTemplateModal);
-  document.getElementById('tmpl-modal-backdrop')?.addEventListener('click', closeTemplateModal);
+  updateTemplateActiveUI();
+}
+
+function renderTemplateCarousel() {
+  const $catTabs = document.getElementById('template-category-tabs');
+  if ($catTabs && !$catTabs.dataset.wired) {
+    $catTabs.dataset.wired = 'true';
+    $catTabs.querySelectorAll('.tmpl-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        haptic('light');
+        $catTabs.querySelectorAll('.tmpl-cat-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTemplateCategory = btn.dataset.cat || 'all';
+        renderTemplateCards();
+      });
+    });
+  }
+
+  if (!state.selectedTemplate) state.selectedTemplate = 'auto';
+  renderTemplateCards();
 }
 
 function showTemplatePicker(show) {
@@ -874,6 +1240,17 @@ function renderPlanCard(plan, disabled = false) {
   const fields = document.createElement('div');
   fields.className = 'plan-fields';
   const json = plan.json || plan; // handle both shapes
+  if (json.kind === 'prezentatsiya') {
+    const chosenTmpl = SLIDE_TEMPLATES.find(t => t.id === (state.selectedTemplate || json.templateId || 'auto')) || SLIDE_TEMPLATES[0];
+    const tmplLbl = document.createElement('span');
+    tmplLbl.className = 'plan-field-label';
+    tmplLbl.textContent = 'Shablon:';
+    const tmplVal = document.createElement('span');
+    tmplVal.className = 'plan-field-value';
+    tmplVal.textContent = chosenTmpl.name;
+    fields.appendChild(tmplLbl);
+    fields.appendChild(tmplVal);
+  }
   for (const [key, label] of Object.entries(PLAN_FIELD_LABELS)) {
     const val = json[key] || plan[key];
     if (!val) continue;
@@ -1395,7 +1772,7 @@ async function startPlan(planId, cardEl, tier = 'ordinary', size) {
 
   const { ok, data, status } = await apiFetch(`/api/plan/${planId}/start`, {
     method: 'POST',
-    body: JSON.stringify({ tier, size }),
+    body: JSON.stringify({ tier, size, templateId: state.selectedTemplate || undefined }),
   });
 
   if (ok && data?.busy) {

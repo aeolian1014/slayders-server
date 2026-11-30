@@ -31,6 +31,20 @@ async function makeFastPresentation(plan, jobDir, jobId, attachText = '') {
   const tPics = sec(tp);
 
   const tr = Date.now();
+  const tmplEngine = require('./template-engine');
+  const tmplKey = plan.templateId || plan.template;
+  const tmplInfo = (tmplKey && tmplKey !== 'ai_auto') ? tmplEngine.findTemplate(tmplKey) : null;
+
+  if (tmplInfo) {
+    const tmplFile = path.join(tmplEngine.TEMPLATES_ROOT, '..', tmplInfo.relPptxPath);
+    if (fs.existsSync(tmplFile)) {
+      const file = path.join(out, safeName(plan.title || plan.topic) + '.pptx');
+      await tmplEngine.buildFromTemplate(tmplFile, content, plan, file);
+      console.log(`[fast] job ${jobId}: built using template ${tmplInfo.fileName} in ${sec(t0)}s`);
+      return file;
+    }
+  }
+
   const buf = await renderDeck(content, plan, pictures, jobId);
   const file = path.join(out, safeName(plan.title || plan.topic) + '.pptx');
   fs.writeFileSync(file, buf);
