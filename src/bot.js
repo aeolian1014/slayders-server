@@ -344,7 +344,25 @@ function createBot(token) {
         plan.attachments = [...new Set(db.getAttachmentIdsSince(ctx.from.id, planSince))];
         const planId = db.addPlan(ctx.from.id, plan);
 
-        const kb = new InlineKeyboard().webApp('🚀 Ilovada ko\'rish va boshlash', appUrl('index.html', 'plan=' + planId));
+        const kb = new InlineKeyboard();
+        if (plan.kind === 'prezentatsiya') {
+          kb.webApp('⚡ 10 slayd', appUrl('index.html', `plan=${planId}&size=10&tier=ordinary`))
+            .webApp('⚡ 15 slayd', appUrl('index.html', `plan=${planId}&size=15&tier=ordinary`))
+            .row()
+            .webApp('⚡ 20 slayd', appUrl('index.html', `plan=${planId}&size=20&tier=ordinary`))
+            .row()
+            .webApp('💎 12 slayd Premium', appUrl('index.html', `plan=${planId}&size=12&tier=premium`))
+            .webApp('💎 16 slayd Premium', appUrl('index.html', `plan=${planId}&size=16&tier=premium`))
+            .row();
+        } else if (plan.kind === 'referat' || plan.kind === 'mustaqil_ish') {
+          kb.webApp('📄 15 bet', appUrl('index.html', `plan=${planId}&size=15`))
+            .webApp('📄 20 bet', appUrl('index.html', `plan=${planId}&size=20`))
+            .row()
+            .webApp('📄 25 bet', appUrl('index.html', `plan=${planId}&size=25`))
+            .webApp('📄 30 bet', appUrl('index.html', `plan=${planId}&size=30`))
+            .row();
+        }
+        kb.webApp('🚀 Ilovada to\'liq ko\'rish va boshlash', appUrl('index.html', 'plan=' + planId));
         await ctx.reply(reply, { reply_markup: kb });
       } else {
         const kb = getWebAppButton();

@@ -2112,7 +2112,16 @@ async function init() {
   await Promise.all([loadMe(), loadHistory()]);
 
   // Show correct initial tab (silent so no double-switch)
-  switchTab('home', { silent: true });
+  const qPlan = new URLSearchParams(location.search).get('plan');
+  if (qPlan) {
+    switchTab('chat', { silent: true });
+    setTimeout(() => {
+      const card = document.querySelector(`[data-plan-id="${qPlan}"]`);
+      if (card) card.scrollIntoView({ behavior: 'smooth' });
+    }, 350);
+  } else {
+    switchTab('home', { silent: true });
+  }
 }
 
 init();
