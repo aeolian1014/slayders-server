@@ -33,7 +33,7 @@ async function makeFastPresentation(plan, jobDir, jobId, attachText = '') {
   const tr = Date.now();
   const tmplEngine = require('./template-engine');
   const tmplKey = plan.templateId || plan.template;
-  const tmplInfo = (tmplKey && tmplKey !== 'ai_auto') ? tmplEngine.findTemplate(tmplKey) : null;
+  const tmplInfo = (tmplKey && tmplKey !== 'ai_auto' && tmplKey !== 'auto') ? tmplEngine.findTemplate(tmplKey) : null;
 
   if (tmplInfo) {
     const tmplFile = path.join(tmplEngine.TEMPLATES_ROOT, '..', tmplInfo.relPptxPath);
