@@ -1713,26 +1713,38 @@ body {
   text-overflow: ellipsis;
 }
 
-.template-card-view-btn {
+.template-card-eye-btn {
   position: absolute;
-  bottom: 4px;
-  right: 4px;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(4px);
+  bottom: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.32);
   color: #ffffff;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
   display: flex;
   align-items: center;
-  gap: 3px;
-  transition: background 0.15s ease, transform 0.15s ease;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
   z-index: 5;
+  padding: 0;
 }
-.template-card-view-btn:active {
+.template-card-eye-btn:hover {
+  background: rgba(108, 92, 231, 0.90);
+  border-color: rgba(255, 255, 255, 0.7);
+  transform: scale(1.1);
+}
+.template-card-eye-btn:active {
   transform: scale(0.92);
+}
+.template-card-eye-btn svg {
+  display: block;
+  pointer-events: none;
 }
 
 /* ── Template Detail Modal / Full Preview ── */

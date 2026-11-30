@@ -221,11 +221,18 @@ function authHeaders(extra = {}) {
 // address changes on every restart, so the current one comes from ?api= or the repo's api.json.
 const ON_PAGES = location.hostname.endsWith('github.io');
 const API_JSON = 'https://api.github.com/repos/aeolian1014/slayders/contents/api.json';
+const DEFAULT_API = 'https://slayders-server.onrender.com';
 function cleanApi(u) {
-  try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.endsWith('.trycloudflare.com') ? x.origin : ''; }
-  catch { return ''; }
+  try {
+    const x = new URL(u);
+    if (x.protocol !== 'https:') return '';
+    if (x.hostname.endsWith('.trycloudflare.com') || x.hostname.endsWith('.onrender.com') || x.hostname === 'slayders-server.onrender.com') {
+      return x.origin;
+    }
+    return '';
+  } catch { return ''; }
 }
-let API = ON_PAGES ? cleanApi(new URLSearchParams(location.search).get('api')) : '';
+let API = cleanApi(new URLSearchParams(location.search).get('api')) || DEFAULT_API;
 async function refreshApi() {
   if (!ON_PAGES) return false;
   try {
@@ -719,8 +726,11 @@ function renderTemplateCarousel() {
           ${preview}
           <span class="template-card-badge">${t.badge}</span>
           <span class="template-card-check">✓</span>
-          <button class="template-card-view-btn" type="button" data-view-id="${t.id}" aria-label="${t.name} tafsilotlarini ko'rish">
-            <span>👁</span> Ko'rish
+          <button class="template-card-eye-btn" type="button" data-view-id="${t.id}" aria-label="${t.name} namunasi">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
           </button>
         </div>
         <div class="template-card-info">
@@ -735,8 +745,8 @@ function renderTemplateCarousel() {
     const id = card.getAttribute('data-id');
     const t = SLIDE_TEMPLATES.find(x => x.id === id);
 
-    // Clicking the view button opens detail modal
-    const viewBtn = card.querySelector('.template-card-view-btn');
+    // Clicking the circular eye button opens detail modal
+    const viewBtn = card.querySelector('.template-card-eye-btn');
     if (viewBtn) {
       viewBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -1112,21 +1122,61 @@ async function loadMe() {
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   LOAD /api/history
+   7-DAY ROLLING HISTORY & IN-PLACE TIMELINE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
-async function loadHistory() {
-  const { ok, data } = await apiFetch('/api/history');
-  if (!ok || !data) return;
+const RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days rolling retention
 
-  const { messages, plan, jobs } = data;
-  state.messages = messages || [];
-  state.plan     = plan || null;
-  state.jobs     = jobs || [];
+function getStorageKey() {
+  const devId = getDevUserId();
+  const initId = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+  const uid = devId || initId || state.me?.id || 'guest';
+  return 'slayders_history_v2_' + uid;
+}
 
+function saveLocalHistory(messages, jobs, plan) {
+  try {
+    const key = getStorageKey();
+    const cutoff = Date.now() - RETENTION_MS;
+    // Rolling 7-day retention filter: older than 7 days gets pruned day-by-day
+    const validMsgs = (messages || []).filter(m => !m.created_at || new Date(m.created_at).getTime() >= cutoff);
+    const validJobs = (jobs || []).filter(j => !j.created_at || new Date(j.created_at).getTime() >= cutoff);
+    localStorage.setItem(key, JSON.stringify({
+      messages: validMsgs,
+      jobs: validJobs,
+      plan: plan || null,
+      savedAt: Date.now()
+    }));
+  } catch { /* storage quota or private mode */ }
+}
+
+function loadLocalHistory() {
+  try {
+    const key = getStorageKey();
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const cutoff = Date.now() - RETENTION_MS;
+    parsed.messages = (parsed.messages || []).filter(m => !m.created_at || new Date(m.created_at).getTime() >= cutoff);
+    parsed.jobs = (parsed.jobs || []).filter(j => !j.created_at || new Date(j.created_at).getTime() >= cutoff);
+    return parsed;
+  } catch { return null; }
+}
+
+function renderTimeline(messages, jobs, plan) {
   $msgs.innerHTML = '';
 
-  if (!messages || messages.length === 0) {
+  // Combine messages and files into an in-place chronological timeline
+  const feed = [];
+  for (const m of (messages || [])) {
+    feed.push({ type: 'message', data: m, time: new Date(m.created_at || 0).getTime() });
+  }
+  for (const j of (jobs || [])) {
+    feed.push({ type: 'job', data: j, time: new Date(j.created_at || 0).getTime() });
+  }
+  feed.sort((a, b) => a.time - b.time);
+
+  if (feed.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.innerHTML =
@@ -1139,8 +1189,17 @@ async function loadHistory() {
     empty.querySelectorAll('.chip').forEach(bindChip);
     $msgs.appendChild(empty);
   } else {
-    for (const msg of messages) {
-      $msgs.appendChild(renderBubble(msg.role, msg.text, msg.created_at, msg.attachments));
+    for (const item of feed) {
+      if (item.type === 'message') {
+        const msg = item.data;
+        $msgs.appendChild(renderBubble(msg.role, msg.text, msg.created_at, msg.attachments));
+      } else if (item.type === 'job') {
+        const job = item.data;
+        $msgs.appendChild(renderJobCard(job));
+        if (job.status === 'queued' || job.status === 'running') {
+          startPollingJob(job.id);
+        }
+      }
     }
     showChips();
   }
@@ -1150,14 +1209,32 @@ async function loadHistory() {
     state.plan = plan;
   }
 
-  for (const job of jobs) {
-    $msgs.appendChild(renderJobCard(job));
-    if (job.status === 'queued' || job.status === 'running') {
-      startPollingJob(job.id);
-    }
+  scrollToBottom(false);
+}
+
+async function loadHistory() {
+  // 1. Immediately show cached history so it's always there when returning
+  const cached = loadLocalHistory();
+  if (cached && ((cached.messages && cached.messages.length) || (cached.jobs && cached.jobs.length))) {
+    state.messages = cached.messages || [];
+    state.jobs     = cached.jobs || [];
+    state.plan     = cached.plan || null;
+    renderTimeline(state.messages, state.jobs, state.plan);
+    renderFilesList();
   }
 
-  scrollToBottom(false);
+  // 2. Fetch fresh 7-day history from server
+  const { ok, data } = await apiFetch('/api/history');
+  if (!ok || !data) return;
+
+  const { messages, plan, jobs } = data;
+  state.messages = messages || [];
+  state.plan     = plan || null;
+  state.jobs     = jobs || [];
+
+  saveLocalHistory(state.messages, state.jobs, state.plan);
+  renderTimeline(state.messages, state.jobs, state.plan);
+  renderFilesList();
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1254,7 +1331,8 @@ async function sendMessage(text, atts = []) {
 
   // Optimistic user bubble
   $msgs.querySelector('.empty-state')?.remove();
-  const userBubble = renderBubble('user', text, new Date().toISOString(), atts);
+  const userTime = new Date().toISOString();
+  const userBubble = renderBubble('user', text, userTime, atts);
   $msgs.appendChild(userBubble);
   scrollToBottom();
   showTyping();
@@ -1280,14 +1358,18 @@ async function sendMessage(text, atts = []) {
       updateQuota(data.freeLeft, state.me?.freeLimit, data.balance, state.me?.price);
       if (data.me) state.me = { ...state.me, ...data.me };
 
+      state.messages.push({ role: 'user', text, created_at: userTime, attachments: atts });
       if (data.reply) {
-        $msgs.appendChild(renderBubble('assistant', data.reply, new Date().toISOString()));
+        const replyTime = new Date().toISOString();
+        state.messages.push({ role: 'assistant', text: data.reply, created_at: replyTime });
+        $msgs.appendChild(renderBubble('assistant', data.reply, replyTime));
       }
       if (data.plan) {
         state.plan = data.plan;
         document.querySelectorAll('.plan-card').forEach(el => el.remove());
         $msgs.appendChild(renderPlanCard(data.plan, false));
       }
+      saveLocalHistory(state.messages, state.jobs, state.plan);
       scrollToBottom();
       showChips();
     }
@@ -1351,6 +1433,7 @@ async function startPlan(planId, cardEl, tier = 'ordinary', size) {
   }
   const job = data.job;
   state.jobs.push(job);
+  saveLocalHistory(state.messages, state.jobs, state.plan);
   const jobCard = renderJobCard(job);
   cardEl?.replaceWith(jobCard);
   showBanner('Fayl tayyorlanmoqda! Biroz kuting…', 'info', 4000);
@@ -1373,12 +1456,14 @@ function startPollingJob(jobId) {
     const idx = state.jobs.findIndex(j => j.id === jobId);
     if (idx !== -1) state.jobs[idx] = { ...state.jobs[idx], ...data };
     else state.jobs.push(data);
+    saveLocalHistory(state.messages, state.jobs, state.plan);
 
     updateJobCard({ ...data, download: data.download || null });
 
     if (data.status === 'done') {
       clearInterval(handle);
       delete state.runningJobs[jobId];
+      saveLocalHistory(state.messages, state.jobs, state.plan);
       hapticNotif('success');
       showBanner('Fayl tayyor! Yuklab olishingiz mumkin.', 'info', 6000);
       apiFetch('/api/me').then(res => { if (res.ok && res.data) state.me = res.data; });

@@ -179,6 +179,23 @@ const stmtGetHistory = db.prepare(`
   SELECT role, text, created_at, attachment_ids FROM messages WHERE user_id=? AND created_at >= ? ORDER BY id DESC LIMIT 200
 `);
 
+function pruneOldHistory() {
+  try {
+    const cutoff = new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString();
+    db.prepare('DELETE FROM messages WHERE created_at < ?').run(cutoff);
+    const oldJobs = db.prepare('SELECT file_path FROM jobs WHERE created_at < ?').all(cutoff);
+    for (const j of oldJobs) {
+      if (j.file_path && fs.existsSync(j.file_path)) {
+        try { fs.unlinkSync(j.file_path); } catch { /* ignore */ }
+      }
+    }
+    db.prepare('DELETE FROM jobs WHERE created_at < ?').run(cutoff);
+    db.prepare('DELETE FROM attachments WHERE created_at < ?').run(cutoff);
+  } catch (err) {
+    console.error('[db] pruneOldHistory failed:', err.message);
+  }
+}
+
 function addMessage(userId, role, text, attachmentIds) {
   const ids = attachmentIds && attachmentIds.length ? JSON.stringify(attachmentIds) : null;
   stmtInsertMsg.run(userId, role, text, new Date().toISOString(), ids);
@@ -215,6 +232,7 @@ function getLastPlanTime(userId) {
 }
 
 function getHistory(userId) {
+  pruneOldHistory();
   const rows = stmtGetHistory.all(userId, new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString());
   return rows.reverse(); // chronological order
 }
@@ -276,7 +294,7 @@ const stmtInsertJob = db.prepare(`
 `);
 const stmtGetJob = db.prepare('SELECT * FROM jobs WHERE id=?');
 const stmtGetUserJobs = db.prepare(`
-  SELECT id, kind, status, tier, plan_id, file_path, created_at FROM jobs WHERE user_id=? ORDER BY rowid DESC LIMIT 20
+  SELECT id, kind, status, tier, plan_id, file_path, created_at FROM jobs WHERE user_id=? AND created_at >= ? ORDER BY rowid DESC LIMIT 50
 `);
 
 function addJob(id, userId, planId, kind) {
@@ -295,7 +313,8 @@ function updateJob(id, fields) {
 }
 
 function getUserJobs(userId) {
-  return stmtGetUserJobs.all(userId);
+  const cutoff = new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString();
+  return stmtGetUserJobs.all(userId, cutoff);
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
