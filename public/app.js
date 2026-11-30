@@ -1424,6 +1424,37 @@ function renderJobCard(job) {
   const actions = document.createElement('div');
   actions.className = 'job-actions';
 
+  if (job.status === 'queued' || job.status === 'running') {
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'btn btn-ghost plan-cancel-btn';
+    cancelBtn.style.cssText = 'color:#ff4d4f; border:1px solid rgba(255,77,79,0.3); margin-top:8px; width:100%; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:600; cursor:pointer; padding:8px; border-radius:8px;';
+    cancelBtn.innerHTML = icon('x', 14) + " To'xtatish (Balansni qaytarish)";
+    cancelBtn.addEventListener('click', async () => {
+      if (!confirm("Fayl tayyorlashni to'xtatmoqchimisiz? Sarflangan mablag'ingiz balansingizga to'liq qaytariladi.")) return;
+      cancelBtn.disabled = true;
+      cancelBtn.textContent = "To'xtatilmoqda...";
+      const { ok, data } = await apiFetch(`/api/jobs/${job.id}/cancel`, { method: 'POST' });
+      if (ok) {
+        hapticNotif('success');
+        await loadMe();
+        card.className = 'job-card status-failed';
+        statusText.textContent = "To'xtatildi";
+        dot.style.background = '#ff4d4f';
+        cancelBtn.remove();
+        const msg = document.createElement('div');
+        msg.className = 'job-error-msg';
+        msg.textContent = "Buyurtma to'xtatildi. Mablag' balansingizga to'liq qaytarildi.";
+        card.appendChild(msg);
+      } else {
+        hapticNotif('error');
+        alert(data?.error || "To'xtatishda xatolik yuz berdi");
+        cancelBtn.disabled = false;
+        cancelBtn.innerHTML = icon('x', 14) + " To'xtatish (Balansni qaytarish)";
+      }
+    });
+    actions.appendChild(cancelBtn);
+  }
+
   if (job.status === 'done' && job.download) {
     const dlBtn = document.createElement('button');
     dlBtn.className = 'btn btn-success';

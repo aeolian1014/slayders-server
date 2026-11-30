@@ -477,6 +477,15 @@ app.get('/api/jobs/:id/file', (req, res) => {
   res.download(targetFile);
 });
 
+// POST /api/jobs/:id/cancel — stop running/queued job and refund money/credits
+app.post('/api/jobs/:id/cancel', async (req, res) => {
+  const { cancelJob } = require('./jobs');
+  const result = await cancelJob(req.params.id, req.userId);
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  const user = db.getUser(req.userId);
+  res.json({ ok: true, refunded: result.refunded, balance: user?.balance ?? 0 });
+});
+
 // ── 7. Start HTTP server ─────────────────────────────────────────────────────
 const PORT = parseInt(process.env.PORT || '8787', 10);
 const server = http.createServer(app);

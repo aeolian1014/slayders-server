@@ -342,6 +342,33 @@ function refundJob(jobId, keep = 0) {
   return back;
 }
 
+/** Cancel a queued or running job, refund money, restore free credit, and mark failed/cancelled. */
+async function cancelJob(jobId, userId) {
+  const j = getJob(jobId);
+  if (!j) return { ok: false, error: 'Ish topilmadi' };
+  if (userId && j.user_id !== userId) return { ok: false, error: 'Ruxsat yo\'q' };
+  if (j.status === 'done') return { ok: false, error: 'Fayl allaqachon tayyorlangan, uni to\'xtatib bo\'lmaydi' };
+  if (j.status === 'failed' || j.status === 'cancelled') return { ok: false, error: 'Fayl allaqachon to\'xtatilgan' };
+
+  updateJob(jobId, { status: 'cancelled', error: 'Foydalanuvchi tomonidan to\'xtatildi', finished_at: new Date().toISOString() });
+  
+  // Refund money if paid
+  const back = refundJob(jobId);
+  
+  // Restore referral / free credit if used
+  if (j.used_ref_credit) {
+    const db = require('./db');
+    db.restoreReferralCredit(j.user_id);
+  }
+  
+  // Notify user via Telegram
+  try {
+    await sendText(j.user_id, `🛑 <b>Fayl tayyorlash to‘xtatildi.</b>\n\n` + (back > 0 ? `💰 ${back.toLocaleString('ru-RU')} so‘m balansingizga to‘liq qaytarildi.` : `Barcha imkoniyatlaringiz to‘liq saqlab qolindi.`));
+  } catch (e) {}
+
+  return { ok: true, refunded: back };
+}
+
 /** A job that could not be made: mark it, give the money back, tell the student. */
 async function failJob(jobId, error) {
   updateJob(jobId, { status: 'failed', error, finished_at: new Date().toISOString() });
@@ -368,4 +395,4 @@ function recoverJobs() {
   if (rows.length) { console.log('[jobs] resuming ' + rows.length + ' interrupted job(s)'); processNext(); processPremium(); }
 }
 
-module.exports = { refundJob, failJob, recoverJobs, enqueueJob, premiumBusy, getQueuePosition, getQueueLength, setBot };
+module.exports = { cancelJob, refundJob, failJob, recoverJobs, enqueueJob, premiumBusy, getQueuePosition, getQueueLength, setBot };

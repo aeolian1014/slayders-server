@@ -61,7 +61,15 @@ function parsePlan(text) {
   const jsonStr = text.slice(startIdx + PLAN_START.length, endIdx).trim();
   const before  = text.slice(0, startIdx);
   const after   = text.slice(endIdx + PLAN_END.length);
-  const reply   = (before + after).replace(/\n{3,}/g, '\n\n').trim();
+  let reply     = (before + after).replace(/\n{3,}/g, '\n\n').trim();
+
+  // Strip any accidental developer words or "JSON" phrases from user-facing text
+  reply = reply
+    .replace(/[^\n]*quyidagi\s+JSON\s+blok[^\n]*/gi, '')
+    .replace(/[^\n]*JSON\s+blok[^\n]*/gi, '')
+    .replace(/[^\n]*JSON[^\n]*/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
   try {
     const plan = JSON.parse(jsonStr);

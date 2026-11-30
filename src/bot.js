@@ -378,6 +378,24 @@ function createBot(token) {
     }
   });
 
+  bot.command(['cancel', 'stop'], async ctx => {
+    const activeJobs = db.getUserJobs(ctx.from.id).filter(j => j.status === 'queued' || j.status === 'running');
+    if (!activeJobs.length) {
+      return ctx.reply("Hozirda faol yoki tayyorlanayotgan buyurtmangiz yo'q.");
+    }
+    const { cancelJob } = require('./jobs');
+    let totalBack = 0;
+    for (const j of activeJobs) {
+      const res = await cancelJob(j.id, ctx.from.id);
+      if (res.ok) totalBack += (res.refunded || 0);
+    }
+    await ctx.reply(
+      `🛑 <b>Buyurtma to‘xtatildi!</b>\n\n` +
+      (totalBack > 0 ? `💰 <b>${totalBack.toLocaleString('ru-RU')} so‘m</b> balansingizga qaytarildi.` : `Balansingiz va imkoniyatingiz to‘liq saqlab qolindi.`),
+      { parse_mode: 'HTML' }
+    );
+  });
+
   bot.catch(err => {
     console.error('[bot] Error:', err.message);
   });
