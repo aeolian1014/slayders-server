@@ -1203,6 +1203,13 @@ function buildServiceGrid() {
    CHAT: BUBBLE RENDERING
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
+function formatMd(text) {
+  let s = esc(text);
+  s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  return s.replace(/\n/g, '<br>');
+}
+
 function renderBubble(role, text, ts, atts) {
   const row = document.createElement('div');
   row.className = `msg-row ${role === 'user' ? 'out' : 'in'}`;
@@ -1212,7 +1219,7 @@ function renderBubble(role, text, ts, atts) {
     ? `<div class="bubble-attachments">${atts.map(a => `<span class="bubble-attach-chip">${icon('paperclip', 12)}<span>${esc(a.name)}</span></span>`).join('')}</div>`
     : '';
   bubble.innerHTML = chips +
-    (text ? `<span class="bubble-text">${esc(text).replace(/\n/g, '<br>')}</span>` : '') +
+    (text ? `<span class="bubble-text">${formatMd(text)}</span>` : '') +
     (ts ? `<span class="bubble-time">${fmtTime(ts)}</span>` : '');
   row.appendChild(bubble);
   return row;
