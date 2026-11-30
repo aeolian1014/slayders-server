@@ -68,6 +68,9 @@ function parsePlan(text) {
     .replace(/[^\n]*quyidagi\s+JSON\s+blok[^\n]*/gi, '')
     .replace(/[^\n]*JSON\s+blok[^\n]*/gi, '')
     .replace(/[^\n]*JSON[^\n]*/gi, '')
+    .replace(/^[*-]\s*\*\*Hajmi(?:\s+va\s+turi)?:\*\*[^\n]*\n?/gmi, '')
+    .replace(/^[*-]\s*Hajmi(?:\s+va\s+turi)?:[^\n]*\n?/gmi, '')
+    .replace(/Faylni\s+tayyorlashni\s+boshlash\s+uchun\s+pastdagi\s+tugmani\s+bosing\.?/gi, 'Pastdagi tugmalar orqali slayd hajmi va turini tanlab, boshlashingiz mumkin.')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
@@ -206,35 +209,35 @@ async function chat(userId, userText, attachments = [], service = "") {
 
   // Hard safeguard: NEVER output a plan on the first turn without asking the questionnaire!
   if (plan) {
-    const recentAssistantMsgs = history.filter(m => m.role === 'assistant').slice(-3);
-    const questionnaireAlreadyAsked = recentAssistantMsgs.some(m =>
-      m.text && (m.text.includes('Titul varag') || m.text.includes('Ism va familiyangiz') || m.text.includes('Qabul qiluvchi') || m.text.includes('Hajmi va turi'))
+    // Check if the immediately preceding assistant message was the questionnaire
+    const lastAssistantMsg = [...history].reverse().find(m => m.role === 'assistant');
+    const lastMsgWasQuestionnaire = lastAssistantMsg && (
+      lastAssistantMsg.text.includes('Titul varag') ||
+      lastAssistantMsg.text.includes('Ism va familiyangiz') ||
+      lastAssistantMsg.text.includes('Qabul qiluvchi')
     );
-    const userSuppliedDetails = /(?:ism|familiya|guruh|fakultet|universitet|otm|institut|o['`‘]qituvchi|rahbar|kerak\s*emas|kerakmas|shart\s*emas|o['`‘]zing\s*tuz|davom\s*et)/i.test(userText);
 
-    if (!questionnaireAlreadyAsked && !userSuppliedDetails) {
+    const hasPersonalDetails = /\b(?:ismim|familiyam|talaba|muallif|guruh|fakultet|universitet|institut|otm|maktab|litsey|kollej)\b/i.test(userText) ||
+      /(?:ism\s*:\s*\w+|muallif\s*:\s*\w+|o['`‘]qituvchi\s*:\s*\w+|rahbar\s*:\s*\w+)/i.test(userText);
+    const hasSkipKeywords = /(?:kerak\s*emas|kerakmas|shart\s*emas|shartmas|kerak\s*mas|o['`‘]zing\s*(?:tuz|tanla|yoz|qil)|farqi\s*yo['`‘]q|farq\s*yo['`‘]q|o['`‘]tkazib\s*yubor)/i.test(userText);
+    const userSuppliedDetails = hasPersonalDetails || hasSkipKeywords;
+
+    if (!lastMsgWasQuestionnaire && !userSuppliedDetails) {
       // The AI jumped the gun! Suppress the plan and present the proper questionnaire.
       const topicName = plan.title || plan.topic || userText.slice(0, 60);
       const hasAttachments = attachments && attachments.length > 0;
-      const attText = hasAttachments ? "\nYuklangan materiallar va rasmlar qabul qilindi, taqdimotda ulardan foydalanamiz.\n" : "";
+      const attText = hasAttachments ? "\nYuklangan fayl va rasmlaringiz qabul qilindi, ulardan slaydlarda foydalanamiz.\n" : "";
 
       const safeQuestionnaire = `Mavzu qabul qilindi: «${topicName}»!${attText}
-Titul varag‘i va hajm uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
+Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
 1. **Ism va familiyangiz** (talaba / bajaruvchi)
 2. **Qabul qiluvchi** (o‘qituvchi / ilmiy rahbar)
 3. **Guruh** (masalan: 302-guruh)
 4. **Fakultet** (masalan: Iqtisodiyot yoki Fizika)
 5. **Universitet (OTM) nomi** (masalan: O'zMU, TATU)
-6. **Hajmi va turi (tanlang):**
-   - 📊 **Prezentatsiya (slayd) uchun:**
-     • **⚡ Oddiy:** 10 slayd, 15 slayd yoki 20 slayd
-     • **💎 Premium:** 12 slayd yoki 16 slayd
-   - 📄 **Referat / Mustaqil ish uchun:** 15 bet, 20 bet, 25 bet yoki 30 bet
-   - 📝 **Esse uchun:** 1 bet (mini-esse) yoki 3 bet
-   - 📋 **Test uchun:** 20, 30, 50 yoki 100 ta savol
-7. **Reja** (agar o‘zingizda tayyor reja bandlari bo‘lsa)
+6. **Reja** (agar o‘zingizda tayyor reja bandlari bo‘lsa)
 
-ℹ️ *Eslatma: Ushbu ma’lumotlarning barchasi ixtiyoriy (majburiy emas). Kerak bo‘lmasa «kerak emas» yoki «o‘zing tuz» deb yozishingiz mumkin.*`;
+ℹ️ *Eslatma: Ushbu ma’lumotlarning barchasi majburiy emas (ixtiyoriy). Kerak bo‘lmasa «kerak emas» yoki «o‘zing tuz» deb yozishingiz mumkin.*`;
 
       addMessage(userId, 'assistant', safeQuestionnaire);
       return { reply: safeQuestionnaire, plan: null };
