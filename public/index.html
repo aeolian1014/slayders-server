@@ -10,7 +10,7 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/motion@11.18.2/dist/motion.js"></script>
   <!-- bump ?v= after changing app.css/app.js so Telegram drops its cached copy -->
-  <link rel="stylesheet" href="app.css?v=4" />
+  <link rel="stylesheet" href="app.css?v=5" />
 </head>
 <body>
   <div id="app">
@@ -66,6 +66,21 @@
           <span>O‘zingizda tayyor fayl yoki rasmlar bo‘lsa, uni pastdagi fayl biriktirish tugmasi orqali jo‘natishingiz mumkin</span>
         </div>
         <button id="attach-notice-close" class="attach-notice-close" aria-label="Yopish" type="button">&times;</button>
+      </div>
+
+      <!-- Presentation Template Carousel (optional) -->
+      <div id="template-carousel" class="template-carousel hidden">
+        <div class="template-carousel-head">
+          <div class="template-head-left">
+            <span class="template-head-icon">🎨</span>
+            <span class="template-head-title">Slayd shabloni:</span>
+            <span class="template-head-current" id="template-active-badge">✨ AI Avto</span>
+          </div>
+          <span class="template-head-hint">ixtiyoriy</span>
+        </div>
+        <div class="template-cards-scroll" id="template-scroll" role="radiogroup" aria-label="Slayd shablonlari">
+          <!-- Cards injected by app.js -->
+        </div>
       </div>
 
       <!-- Messages -->
@@ -308,6 +323,6 @@
       <div id="topup-body"></div>
     </div>
   </div>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

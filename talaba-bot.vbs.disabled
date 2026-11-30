@@ -1,0 +1,3 @@
+' Starts the talaba-bot (@sldrsbot) at login.
+CreateObject("WScript.Shell").Run "wscript ""D:\Coding\talaba-bot\start-hidden.vbs""", 0, False
+

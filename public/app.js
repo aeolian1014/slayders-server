@@ -512,6 +512,7 @@ const tgWebApp = window.Telegram?.WebApp;
 function switchTab(tab, { silent = false } = {}) {
   if (state.activeTab === tab && !silent) return;
   state.activeTab = tab;
+  if (tab !== 'chat') showTemplatePicker(false);
 
   // Update tabs
   $tabBtns.forEach(btn => {
@@ -590,6 +591,71 @@ function showExamples(svc) {
   document.body.appendChild(box);
 }
 
+// ── Presentation Template Picker (Optional Carousel) ──
+const SLIDE_TEMPLATES = [
+  { id: 'auto', name: '✨ AI Avto', badge: 'Tavsiya', isAi: true },
+  { id: 'biznes', name: 'Biznes & Moliya', badge: 'Rasmiy', img: 'ex-prezentatsiya-3.jpg' },
+  { id: 'neon', name: 'Zamonaviy Neon', badge: 'Trend', img: 'ex-prezentatsiya-1.jpg' },
+  { id: 'editorial', name: 'Editorial Elegance', badge: 'Zamonaviy', img: 'ex-prezentatsiya-2.jpg' },
+  { id: 'blueprint', name: 'Blueprint & Texnika', badge: 'Aniq', img: 'ex-prezentatsiya-4.jpg' },
+  { id: 'minimal', name: 'Oq Minimalizm', badge: 'Klassik', img: 'ex-prezentatsiya-5.jpg' },
+  { id: 'infografik', name: 'Icon & Infografika', badge: 'Interaktiv', img: 'ex-prezentatsiya-6.jpg' },
+];
+
+function renderTemplateCarousel() {
+  const $track = document.getElementById('template-scroll');
+  const $badge = document.getElementById('template-active-badge');
+  if (!$track) return;
+
+  if (!state.selectedTemplate) state.selectedTemplate = 'auto';
+
+  $track.innerHTML = SLIDE_TEMPLATES.map(t => {
+    const isActive = t.id === state.selectedTemplate;
+    const preview = t.isAi
+      ? `<div class="template-card-ai-preview"><span class="template-ai-icon">✨</span><span class="template-ai-sub">Avtomatik</span></div>`
+      : `<img src="${t.img}" alt="${t.name}" loading="lazy">`;
+    return `
+      <div class="template-card ${isActive ? 'active' : ''}" data-id="${t.id}" role="radio" aria-checked="${isActive}">
+        <div class="template-card-preview">
+          ${preview}
+          <span class="template-card-badge">${t.badge}</span>
+          <span class="template-card-check">✓</span>
+        </div>
+        <div class="template-card-info">
+          <span class="template-card-name">${t.name}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  $track.querySelectorAll('.template-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const id = card.getAttribute('data-id');
+      state.selectedTemplate = id;
+      haptic('light');
+      $track.querySelectorAll('.template-card').forEach(c => {
+        const active = c.getAttribute('data-id') === id;
+        c.classList.toggle('active', active);
+        c.setAttribute('aria-checked', String(active));
+      });
+      const t = SLIDE_TEMPLATES.find(x => x.id === id);
+      if ($badge && t) $badge.textContent = t.name;
+    });
+  });
+}
+
+function showTemplatePicker(show) {
+  const $el = document.getElementById('template-carousel');
+  if ($el) {
+    if (show) {
+      $el.classList.remove('hidden');
+      renderTemplateCarousel();
+    } else {
+      $el.classList.add('hidden');
+    }
+  }
+}
+
 function buildServiceGrid() {
   $serviceGrid.innerHTML = '';
   SERVICES.forEach((svc, i) => {
@@ -614,6 +680,7 @@ function buildServiceGrid() {
       haptic('medium');
       switchTab('chat');
       showAttachHint();
+      showTemplatePicker(svc.key === 'prezentatsiya');
       state.pendingService = svc.key; // sent with the student's first real message; nothing is sent (or charged) by the tap itself
       // Small delay so the tab animation completes
       setTimeout(() => {
