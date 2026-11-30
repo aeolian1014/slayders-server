@@ -591,16 +591,115 @@ function showExamples(svc) {
   document.body.appendChild(box);
 }
 
-// ── Presentation Template Picker (Optional Carousel) ──
+// ── Presentation Template Picker (Optional Carousel & Preview Modal) ──
 const SLIDE_TEMPLATES = [
-  { id: 'auto', name: '✨ AI Avto', badge: 'Tavsiya', isAi: true },
-  { id: 'biznes', name: 'Biznes & Moliya', badge: 'Rasmiy', img: 'ex-prezentatsiya-3.jpg' },
-  { id: 'neon', name: 'Zamonaviy Neon', badge: 'Trend', img: 'ex-prezentatsiya-1.jpg' },
-  { id: 'editorial', name: 'Editorial Elegance', badge: 'Zamonaviy', img: 'ex-prezentatsiya-2.jpg' },
-  { id: 'blueprint', name: 'Blueprint & Texnika', badge: 'Aniq', img: 'ex-prezentatsiya-4.jpg' },
-  { id: 'minimal', name: 'Oq Minimalizm', badge: 'Klassik', img: 'ex-prezentatsiya-5.jpg' },
-  { id: 'infografik', name: 'Icon & Infografika', badge: 'Interaktiv', img: 'ex-prezentatsiya-6.jpg' },
+  {
+    id: 'auto',
+    name: '✨ AI Avto',
+    badge: 'Tavsiya',
+    isAi: true,
+    desc: 'Mavzuingiz mazmuniga qarab sun\'iy intellekt eng mos ranglar, shriftlar va vizual bloklarni avtomatik tanlaydi. Har qanday mavzuga 100% mos keladi.',
+    tags: ['Barcha fanlar', 'Avtomatik moslashuv', 'Optimal tanlov']
+  },
+  {
+    id: 'biznes',
+    name: 'Biznes & Moliya',
+    badge: 'Rasmiy',
+    img: 'ex-prezentatsiya-3.jpg',
+    desc: 'To\'q ko\'k, toza kulrang va oltin aksentlar. Jadvallar, moliyaviy hisobotlar va biznes loyihalar uchun qat\'iy, jiddiy va professional uslub.',
+    tags: ['Iqtisodiyot', 'Menejment', 'Bank ishi', 'Biznes reja']
+  },
+  {
+    id: 'neon',
+    name: 'Zamonaviy Neon',
+    badge: 'Trend',
+    img: 'ex-prezentatsiya-1.jpg',
+    desc: 'Chuqur qora fon, yorqin kiber va neon ko\'k ranglar. Taqdimotni tomoshabinlar yodida qoladigan darajada zamonaviy va jonli qiladi.',
+    tags: ['IT & Dasturlash', 'Startaplar', 'Kiberxavfsizlik', 'Sun\'iy intellekt']
+  },
+  {
+    id: 'editorial',
+    name: 'Editorial Elegance',
+    badge: 'Zamonaviy',
+    img: 'ex-prezentatsiya-2.jpg',
+    desc: 'Jurnal va xalqaro maqolalar uslubidagi nafis dizayn. Katta o\'qilishi oson sarlavhalar va qulay estetik matn bloklari.',
+    tags: ['Adabiyot', 'Falsafa', 'Tarix', 'Ijtimoiy fanlar']
+  },
+  {
+    id: 'blueprint',
+    name: 'Blueprint & Texnika',
+    badge: 'Aniq',
+    img: 'ex-prezentatsiya-4.jpg',
+    desc: 'Muhandislik chizmalari va gridlar uslubi. Sxemalar, texnik parametrlar va aniq hisob-kitoblarni taqdim etish uchun mukammal.',
+    tags: ['Muhandislik', 'Qurilish', 'Fizika', 'Mexanika']
+  },
+  {
+    id: 'minimal',
+    name: 'Oq Minimalizm',
+    badge: 'Klassik',
+    img: 'ex-prezentatsiya-5.jpg',
+    desc: 'Oq fon, yuqori sifatli tipografika, ortiqcha bezaklarsiz toza va oson qabul qilinadigan qat\'iy akademik format.',
+    tags: ['Diplom ishi', 'Dissertatsiya', 'Ilmiy konferensiya']
+  },
+  {
+    id: 'infografik',
+    name: 'Icon & Infografika',
+    badge: 'Interaktiv',
+    img: 'ex-prezentatsiya-6.jpg',
+    desc: 'Belgilar, kartochkalar, statistik raqamlar va infografik elementlar orqali murakkab mavzularni oson tushuntiruvchi uslub.',
+    tags: ['Marketing', 'Statistika', 'Sotsiologiya', 'Taqdimotlar']
+  },
 ];
+
+function openTemplateModal(t) {
+  const $modal = document.getElementById('template-modal');
+  if (!$modal) return;
+  haptic('medium');
+
+  document.getElementById('tmpl-modal-title').textContent = t.name;
+  document.getElementById('tmpl-modal-badge').textContent = t.badge;
+  document.getElementById('tmpl-modal-desc').textContent = t.desc;
+
+  const $imgWrap = document.getElementById('tmpl-modal-img-wrap');
+  if (t.isAi) {
+    $imgWrap.innerHTML = `
+      <div class="template-modal-ai-box">
+        <span class="ai-icon">✨</span>
+        <h4 style="font-size:17px;font-weight:700;">Sun'iy intellekt avto-tanlovi</h4>
+        <p style="font-size:12px;opacity:0.85;max-width:260px;">Mavzuingiz kiritilishi bilan bot unga eng munosib dizayn uslubini avtomatik tanlab beradi.</p>
+      </div>`;
+  } else {
+    $imgWrap.innerHTML = `<img src="${t.img}" alt="${t.name} namunasi" loading="lazy">`;
+  }
+
+  const $tags = document.getElementById('tmpl-modal-tags');
+  $tags.innerHTML = (t.tags || []).map(tag => `<span class="template-modal-tag">${esc(tag)}</span>`).join('');
+
+  const $selectBtn = document.getElementById('tmpl-modal-select');
+  $selectBtn.onclick = () => {
+    state.selectedTemplate = t.id;
+    haptic('medium');
+    closeTemplateModal();
+    const $track = document.getElementById('template-scroll');
+    const $badge = document.getElementById('template-active-badge');
+    if ($track) {
+      $track.querySelectorAll('.template-card').forEach(c => {
+        const active = c.getAttribute('data-id') === t.id;
+        c.classList.toggle('active', active);
+        c.setAttribute('aria-checked', String(active));
+      });
+    }
+    if ($badge) $badge.textContent = t.name;
+    $input?.focus();
+  };
+
+  $modal.classList.remove('hidden');
+}
+
+function closeTemplateModal() {
+  const $modal = document.getElementById('template-modal');
+  if ($modal) $modal.classList.add('hidden');
+}
 
 function renderTemplateCarousel() {
   const $track = document.getElementById('template-scroll');
@@ -620,6 +719,9 @@ function renderTemplateCarousel() {
           ${preview}
           <span class="template-card-badge">${t.badge}</span>
           <span class="template-card-check">✓</span>
+          <button class="template-card-view-btn" type="button" data-view-id="${t.id}" aria-label="${t.name} tafsilotlarini ko'rish">
+            <span>👁</span> Ko'rish
+          </button>
         </div>
         <div class="template-card-info">
           <span class="template-card-name">${t.name}</span>
@@ -628,9 +730,22 @@ function renderTemplateCarousel() {
     `;
   }).join('');
 
+  // Wire events
   $track.querySelectorAll('.template-card').forEach(card => {
+    const id = card.getAttribute('data-id');
+    const t = SLIDE_TEMPLATES.find(x => x.id === id);
+
+    // Clicking the view button opens detail modal
+    const viewBtn = card.querySelector('.template-card-view-btn');
+    if (viewBtn) {
+      viewBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (t) openTemplateModal(t);
+      });
+    }
+
+    // Clicking anywhere on card selects it
     card.addEventListener('click', () => {
-      const id = card.getAttribute('data-id');
       state.selectedTemplate = id;
       haptic('light');
       $track.querySelectorAll('.template-card').forEach(c => {
@@ -638,10 +753,13 @@ function renderTemplateCarousel() {
         c.classList.toggle('active', active);
         c.setAttribute('aria-checked', String(active));
       });
-      const t = SLIDE_TEMPLATES.find(x => x.id === id);
       if ($badge && t) $badge.textContent = t.name;
     });
   });
+
+  // Modal close handlers (idempotent)
+  document.getElementById('tmpl-modal-close')?.addEventListener('click', closeTemplateModal);
+  document.getElementById('tmpl-modal-backdrop')?.addEventListener('click', closeTemplateModal);
 }
 
 function showTemplatePicker(show) {
