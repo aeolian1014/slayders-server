@@ -1801,16 +1801,8 @@ async function startPlan(planId, cardEl, tier = 'ordinary', size) {
   if (ok && data?.busy) {
     hapticNotif('error');
     cardEl?.querySelectorAll('.plan-busy-msg, .plan-busy-btn').forEach(e => e.remove());
-    const msg = document.createElement('div');
-    msg.className = 'plan-busy-msg';
-    msg.textContent = data.message;
-    const fallback = document.createElement('button');
-    fallback.className = 'btn btn-primary plan-busy-btn';
-    fallback.textContent = 'Oddiy taqdimot yaratish';
-    fallback.addEventListener('click', () => { haptic('medium'); startPlan(planId, cardEl, 'ordinary'); });
-    const actions = cardEl?.querySelector('.plan-actions');
-    actions?.append(msg, fallback);
-    actions?.querySelectorAll('button').forEach(b => { if (b !== fallback) b.disabled = false; });
+    showBanner(data.message || "Premium taqdimot hozir ishlab chiqilmoqda. Iltimos, yuqoridagi Oddiy slayd hajmlaridan birini tanlang.", 'info', 4000);
+    cardEl?.querySelectorAll('button').forEach(b => { b.disabled = false; });
     return;
   }
 
