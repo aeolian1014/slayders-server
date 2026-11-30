@@ -98,10 +98,11 @@ const PLAN_FIELD_LABELS = {
 };
 
 const JOB_STATUS_LABELS = {
-  queued:  'Navbatda',
-  running: 'Tayyorlanmoqda',
-  done:    'Tayyor',
-  failed:  'Xatolik',
+  queued:    'Navbatda',
+  running:   'Tayyorlanmoqda',
+  done:      'Tayyor',
+  failed:    'Xatolik',
+  cancelled: "To'xtatildi",
 };
 
 // 4 checklist steps for the job card
@@ -1359,7 +1360,7 @@ function jobStepStates(job) {
   if (status === 'done') {
     return ['done', 'done', 'done', 'done'];
   }
-  if (status === 'failed') {
+  if (status === 'failed' || status === 'cancelled') {
     return ['done', 'failed', 'pending', 'pending'];
   }
   return ['pending', 'pending', 'pending', 'pending'];
@@ -1467,12 +1468,12 @@ function renderJobCard(job) {
     sentMsg.innerHTML = icon('send', 13) + ' Telegramga yuborildi';
     actions.appendChild(sentMsg);
   }
-  if (job.status === 'failed') {
+  if (job.status === 'failed' || job.status === 'cancelled') {
     const errMsg = document.createElement('div');
     errMsg.className = 'job-error-msg';
-    errMsg.textContent = job.error
-      ? `Xatolik: ${job.error}`
-      : "Fayl yaratishda xatolik yuz berdi. Qayta urinib ko'ring.";
+    errMsg.textContent = job.status === 'cancelled'
+      ? "Buyurtma to'xtatildi. Sarflangan mablag' balansingizga qaytarildi."
+      : (job.error ? `Xatolik: ${job.error}` : "Fayl yaratishda xatolik yuz berdi. Qayta urinib ko'ring.");
     card.appendChild(errMsg);
   }
   if (actions.children.length) card.appendChild(actions);
