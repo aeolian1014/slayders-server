@@ -202,7 +202,45 @@ async function chat(userId, userText, attachments = [], service = "") {
     return { reply: 'Kechirasiz, hozir javob bera olmadim. Iltimos, xabaringizni qayta yuboring.', plan: null };
   }
 
-  const { reply, plan } = parsePlan(result.text);
+  let { reply, plan } = parsePlan(result.text);
+
+  // Hard safeguard: NEVER output a plan on the first turn without asking the questionnaire!
+  if (plan) {
+    const recentAssistantMsgs = history.filter(m => m.role === 'assistant').slice(-3);
+    const questionnaireAlreadyAsked = recentAssistantMsgs.some(m =>
+      m.text && (m.text.includes('Titul varag') || m.text.includes('Ism va familiyangiz') || m.text.includes('Qabul qiluvchi') || m.text.includes('Hajmi va turi'))
+    );
+    const userSuppliedDetails = /(?:ism|familiya|guruh|fakultet|universitet|otm|institut|o['`‘]qituvchi|rahbar|kerak\s*emas|kerakmas|shart\s*emas|o['`‘]zing\s*tuz|davom\s*et)/i.test(userText);
+
+    if (!questionnaireAlreadyAsked && !userSuppliedDetails) {
+      // The AI jumped the gun! Suppress the plan and present the proper questionnaire.
+      const topicName = plan.title || plan.topic || userText.slice(0, 60);
+      const hasAttachments = attachments && attachments.length > 0;
+      const attText = hasAttachments ? "\nYuklangan materiallar va rasmlar qabul qilindi, taqdimotda ulardan foydalanamiz.\n" : "";
+
+      const safeQuestionnaire = `Mavzu qabul qilindi: «${topicName}»!${attText}
+Titul varag‘i va hajm uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
+1. **Ism va familiyangiz** (talaba / bajaruvchi)
+2. **Qabul qiluvchi** (o‘qituvchi / ilmiy rahbar)
+3. **Guruh** (masalan: 302-guruh)
+4. **Fakultet** (masalan: Iqtisodiyot yoki Fizika)
+5. **Universitet (OTM) nomi** (masalan: O'zMU, TATU)
+6. **Hajmi va turi (tanlang):**
+   - 📊 **Prezentatsiya (slayd) uchun:**
+     • **⚡ Oddiy:** 10 slayd, 15 slayd yoki 20 slayd
+     • **💎 Premium:** 12 slayd yoki 16 slayd
+   - 📄 **Referat / Mustaqil ish uchun:** 15 bet, 20 bet, 25 bet yoki 30 bet
+   - 📝 **Esse uchun:** 1 bet (mini-esse) yoki 3 bet
+   - 📋 **Test uchun:** 20, 30, 50 yoki 100 ta savol
+7. **Reja** (agar o‘zingizda tayyor reja bandlari bo‘lsa)
+
+ℹ️ *Eslatma: Ushbu ma’lumotlarning barchasi ixtiyoriy (majburiy emas). Kerak bo‘lmasa «kerak emas» yoki «o‘zing tuz» deb yozishingiz mumkin.*`;
+
+      addMessage(userId, 'assistant', safeQuestionnaire);
+      return { reply: safeQuestionnaire, plan: null };
+    }
+  }
+
   addMessage(userId, 'assistant', reply);
 
   return { reply, plan };
