@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Slayders AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+
+  <!-- Sidebar (desktop) -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span class="sidebar-brand">Slayders AI</span>
+      <span class="sidebar-tag">Admin</span>
+    </div>
+    <ul class="sidebar-nav">
+      <li class="nav-item active" data-tab="crm">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        CRM
+      </li>
+      <li class="nav-item" data-tab="umumiy">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Umumiy
+      </li>
+      <li class="nav-item" data-tab="users">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Foydalanuvchilar
+      </li>
+      <li class="nav-item" data-tab="jobs">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Buyurtmalar
+      </li>
+      <li class="nav-item" data-tab="settings">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Sozlamalar
+      </li>
+    </ul>
+  </nav>
+
+  <!-- Top tab bar (mobile) -->
+  <nav class="top-tabs" id="topTabs">
+    <button class="tab-btn active" data-tab="crm" aria-label="CRM"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></button>
+    <button class="tab-btn" data-tab="umumiy" aria-label="Umumiy">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="users" aria-label="Foydalanuvchilar">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="jobs" aria-label="Buyurtmalar">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="settings" aria-label="Sozlamalar">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </nav>
+
+  <main class="main-content">
+
+    <!-- ── Tab: Umumiy ─────────────────────────────────────────────────────── -->
+    <section class="tab-panel active" id="tab-crm">
+      <div class="page-header">
+        <h2 class="section-title">CRM · <span id="crmToday"></span></h2>
+        <button class="btn-ghost" id="refreshCrm" title="Yangilash">↻</button>
+      </div>
+      <div class="stat-cards" id="crmKpis"></div>
+      <h3 class="section-subtitle">Oxirgi 30 kun</h3>
+      <div class="crm-chart-tabs chip-group" id="crmSeriesTabs">
+        <button class="chip active" data-k="users">Yangi foydalanuvchilar</button>
+        <button class="chip" data-k="messages">Xabarlar</button>
+        <button class="chip" data-k="jobs">Buyurtmalar</button>
+        <button class="chip" data-k="revenue">Daromad</button>
+      </div>
+      <div class="crm-chart" id="crmChart"></div>
+      <div class="crm-grid">
+        <div class="crm-box"><h3 class="section-subtitle">Voronka</h3><div id="crmFunnel"></div></div>
+        <div class="crm-box"><h3 class="section-subtitle">Buyurtmalar turi</h3><div id="crmJobsBy"></div></div>
+      </div>
+      <div class="crm-grid">
+        <div class="crm-box"><h3 class="section-subtitle">Jonli lenta</h3><div class="crm-feed" id="crmFeed"></div></div>
+        <div class="crm-box"><h3 class="section-subtitle">To'lovlar</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>#</th><th>Kim</th><th>Summa</th><th>Holat</th><th>Vaqt</th></tr></thead><tbody id="crmPayments"></tbody></table></div></div>
+      </div>
+      <h3 class="section-subtitle">Mijozlar (eng faol / to'lagan)</h3>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Ism</th><th>Username</th><th>To'lagan</th><th>Buyurtma</th><th>Xabar</th><th>Balans</th><th>Oxirgi faollik</th><th>A'zo</th></tr></thead><tbody id="crmUsers"></tbody></table></div>
+    </section>
+
+    <section class="tab-panel" id="tab-umumiy">
+      <div class="page-header">
+        <h2 class="section-title">Umumiy statistika</h2>
+        <button class="btn-ghost" id="refreshStats" title="Yangilash">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+      </div>
+
+      <div class="stat-cards" id="statCards">
+        <div class="stat-card">
+          <div class="stat-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div class="stat-label">Foydalanuvchilar</div>
+          <div class="stat-value" id="statUsers">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </div>
+          <div class="stat-label">Bugun yangi</div>
+          <div class="stat-value" id="statNewToday">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="stat-label">Bugun xabarlar</div>
+          <div class="stat-value" id="statMsgs">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="stat-label">Bugun buyurtmalar</div>
+          <div class="stat-value" id="statJobs">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </div>
+          <div class="stat-label">Navbat uzunligi</div>
+          <div class="stat-value" id="statQueue">—</div>
+        </div>
+        <div class="stat-card accent">
+          <div class="stat-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+          </div>
+          <div class="stat-label">Bugun daromad (so'm)</div>
+          <div class="stat-value" id="statRevenue">—</div>
+        </div>
+      </div>
+
+      <h3 class="section-subtitle">Buyurtmalar holati</h3>
+      <div class="status-bars" id="statusBars"></div>
+    </section>
+
+    <!-- ── Tab: Foydalanuvchilar ───────────────────────────────────────────── -->
+    <section class="tab-panel" id="tab-users">
+      <div class="toolbar">
+        <h2 class="section-title">Foydalanuvchilar</h2>
+        <div class="search-wrap">
+          <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="search-input" id="userSearch" type="search" placeholder="Qidirish (id, ism, username)…" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="usersTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Ism</th>
+              <th>Username</th>
+              <th>Balans</th>
+              <th>Bugun ishlatilgan</th>
+              <th>A'zo bo'lgan</th>
+              <th>Xabarlar</th>
+              <th>Buyurtmalar</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="usersPagination"></div>
+
+      <!-- Detail drawer -->
+      <div class="drawer" id="userDrawer">
+        <div class="drawer-header">
+          <h3 id="drawerTitle">Foydalanuvchi</h3>
+          <button class="btn-icon" id="drawerClose" aria-label="Yopish">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="drawer-body" id="drawerBody"></div>
+      </div>
+    </section>
+
+    <!-- ── Tab: Buyurtmalar ────────────────────────────────────────────────── -->
+    <section class="tab-panel" id="tab-jobs">
+      <div class="toolbar">
+        <h2 class="section-title">Buyurtmalar</h2>
+        <div class="chip-group" id="jobFilters">
+          <button class="chip active" data-status="">Barchasi</button>
+          <button class="chip" data-status="queued">Navbatda</button>
+          <button class="chip" data-status="running">Bajarilmoqda</button>
+          <button class="chip" data-status="done">Tayyor</button>
+          <button class="chip" data-status="failed">Xato</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="jobsTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Foydalanuvchi</th>
+              <th>Sarlavha</th>
+              <th>Holat</th>
+              <th>Sana</th>
+              <th>Amallar</th>
+            </tr>
+          </thead>
+          <tbody id="jobsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── Tab: Sozlamalar ────────────────────────────────────────────────── -->
+    <section class="tab-panel" id="tab-settings">
+      <h2 class="section-title">Sozlamalar</h2>
+      <form class="settings-form" id="settingsForm">
+        <label class="form-label">
+          Kunlik bepul xabarlar
+          <input class="form-input" type="number" name="FREE_MSG_PER_DAY" min="0" />
+        </label>
+        <label class="form-label">
+          Xabar narxi (so'm)
+          <input class="form-input" type="number" name="MSG_PRICE" min="0" />
+        </label>
+        <label class="form-label">
+          Boshlang'ich balans (so'm)
+          <input class="form-input" type="number" name="START_BALANCE" min="0" />
+        </label>
+        <button class="btn-primary" type="submit">Saqlash</button>
+        <span class="save-msg" id="saveMsg"></span>
+      </form>
+    </section>
+
+  </main>
+
+  <script src="admin.js"></script>
+  <script src="admin-crm.js"></script>
+</body>
+</html>

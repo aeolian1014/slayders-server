@@ -1,0 +1,396 @@
+'use strict';
+// src/bot.js — Slayders AI Grammy Telegram bot
+
+const { Bot, InlineKeyboard, Keyboard, InputFile } = require('grammy');
+const fs = require('node:fs');
+const path = require('node:path');
+const db = require('./db');
+const limits = require('./limits');
+const pay = require('./payments');
+
+let _bot = null;
+let _tunnelUrl = null;
+
+function setTunnelUrl(url) {
+  _tunnelUrl = url;
+}
+
+// Fixed GitHub Pages address (like real Mini Apps); ?api= carries the current tunnel, and the
+// page falls back to the repo's api.json when an old button has a stale one.
+const WEBAPP = 'https://aeolian1014.github.io/slayders/';
+function appUrl(page = '', extra = '') {
+  const api = _tunnelUrl ? 'api=' + encodeURIComponent(_tunnelUrl) : '';
+  const q = [api, extra].filter(Boolean).join('&');
+  return WEBAPP + page + (q ? '?' + q : '');
+}
+
+function getWebAppButton() {
+  return new InlineKeyboard().webApp('Ilovani ochish', appUrl());
+}
+
+/**
+ * Create and configure the Grammy bot.
+ * @param {string} token
+ * @returns {Bot}
+ */
+function createBot(token) {
+  if (!token) {
+    console.log('[bot] BOT_TOKEN yo\'q — bot va tunnel o\'tkazib yuborildi');
+    return null;
+  }
+
+  const bot = new Bot(token);
+
+  bot.command('start', async ctx => {
+    const payload = (ctx.match || '').trim();
+    if (payload) {
+      const match = payload.match(/^(?:ref_)?(\d+)$/);
+      if (match) {
+        const referrerId = parseInt(match[1], 10);
+        // Make sure the new user is saved first so foreign key / user record exists
+        limits.getUser(ctx.from.id, ctx.from.first_name, ctx.from.username);
+        const res = db.recordReferral(referrerId, ctx.from.id);
+        if (res.success) {
+          try {
+            const friendName = [ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(' ') || (ctx.from.username ? '@' + ctx.from.username : 'Do\'stingiz');
+            if (res.earnedCredit) {
+              await bot.api.sendMessage(
+                referrerId,
+                `🎉 <b>Tabriklaymiz!</b> Siz <b>${res.count}</b> ta do'stingizni taklif qildingiz!\n\n` +
+                `🎁 Sizga <b>1 ta universal bepul fayl yaratish</b> imkoniyati berildi! Xohlagan hujjatingizni (prezentatsiya, referat va b.) mutlaqo bepul tayyorlashingiz mumkin.`,
+                { parse_mode: 'HTML' }
+              );
+            } else {
+              const rem = 5 - (res.count % 5);
+              await bot.api.sendMessage(
+                referrerId,
+                `👥 <b>Yangi do'stingiz qo'shildi!</b>\n\n` +
+                `<b>${friendName}</b> sizning havolangiz orqali botga kirdi.\n` +
+                `📊 Jami takliflar: <b>${res.count} ta</b>\n` +
+                `🎯 Yana <b>${rem} ta</b> do'stingiz qo'shilsa, 1 ta bepul fayl yaratish imkoniyatiga ega bo'lasiz!`,
+                { parse_mode: 'HTML' }
+              );
+            }
+          } catch (e) {
+            // Referrer might have blocked bot, ignore
+          }
+        }
+      }
+    }
+    await ctx.reply('👇 Menyu', { reply_markup: menuKb(isAdmin(ctx)) });
+    await sendCreateCard(ctx);
+  });
+
+  // ── Chat menu: balance, top-up, payment history, files (creating stays in the Mini App) ──
+  bot.hears([BTN.create, "🚀 Yaratish"], async ctx => { // the old label still works for keyboards users already have
+    awaitingAmount.delete(ctx.from.id);
+    await sendCreateCard(ctx);
+  });
+
+  bot.hears(BTN.balance, async ctx => {
+    awaitingAmount.delete(ctx.from.id);
+    const u = limits.getUser(ctx.from.id, ctx.from.first_name, ctx.from.username);
+    const freeLeft = Math.max(0, limits.getFreeLimit() - u.used_today);
+    await ctx.reply(
+      `💰 <b>Balansingiz:</b> ${pay.fmt(u.balance)} so'm\n` +
+      `🎁 Bugungi bepul xabarlar: <b>${freeLeft}</b> ta qoldi\n` +
+      `✉️ Bepul xabarlar tugagach, har bir xabar ${limits.getMsgPrice()} so'm.`,
+      { parse_mode: 'HTML', reply_markup: new InlineKeyboard().text("💳 Hisobni to'ldirish", 'topup') }
+    );
+  });
+
+  bot.hears(BTN.topup, ctx => showAmounts(ctx));
+
+  async function showReferral(ctx) {
+    awaitingAmount.delete(ctx.from.id);
+    let botUser = '';
+    try {
+      const me = await bot.api.getMe();
+      botUser = me.username;
+    } catch {}
+    const refLink = `https://t.me/${botUser || 'slayders_bot'}?start=ref_${ctx.from.id}`;
+    const stats = db.getReferralStats(ctx.from.id);
+    const rem = 5 - (stats.count % 5);
+
+    const shareText = encodeURIComponent("Talabalik ishlarini (prezentatsiya, referat, mustaqil ish, esse va b.) sun'iy intellekt orqali tayyorlash uchun ajoyib bot:");
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${shareText}`;
+
+    const kb = new InlineKeyboard()
+      .url("📤 Do'stlarga yuborish", shareUrl).row()
+      .webApp("📱 Ilovada ochish", appUrl());
+
+    await ctx.reply(
+      `👥 <b>Do'stlarni taklif qiling va bepul fayl oling!</b>\n\n` +
+      `Har <b>5 ta</b> taklif qilingan do'stingiz uchun sizga <b>1 ta universal bepul fayl</b> taqdim etiladi! Bu imkoniyat bilan xohlagan hujjatingizni (taqdimot, referat, mustaqil ish va b.) mutlaqo bepul tayyorlashingiz mumkin.\n\n` +
+      `📊 <b>Sizning statistikangiz:</b>\n` +
+      `• Taklif qilingan do'stlar: <b>${stats.count} ta</b>\n` +
+      `• Mavjud bepul universal imkoniyatlar: <b>${stats.credits} ta</b>\n` +
+      `• Keyingi bepul faylgacha: <b>${rem} ta</b> do'st qoldi\n\n` +
+      `🔗 <b>Sizning taklif havolangiz:</b>\n` +
+      `<code>${refLink}</code>\n\n` +
+      `<i>Havolangizni do'stlaringizga yoki guruhlarga yuboring!</i>`,
+      { parse_mode: 'HTML', reply_markup: kb }
+    );
+  }
+
+  bot.hears([BTN.ref, "👥 Do'stlarni taklif qilish", "Referral", "/ref", "/referral"], showReferral);
+  bot.command(['ref', 'referral'], showReferral);
+
+  // admin only: short summary in chat + the full CRM dashboard (Mini App)
+  bot.hears(BTN.stats, async ctx => {
+    if (!isAdmin(ctx)) return;
+    const k = db.crm().kpi, f = n => Number(n || 0).toLocaleString('ru-RU');
+    const key = process.env.ADMIN_KEY || '';
+    await ctx.reply(
+      `📊 <b>Statistika</b>\n\n` +
+      `👥 Foydalanuvchilar: <b>${f(k.users)}</b> (bugun +${k.newToday})\n` +
+      `🔥 Faol 1/7/30 kun: <b>${k.active1} / ${k.active7} / ${k.active30}</b>\n` +
+      `💬 Xabarlar bugun: <b>${f(k.messagesToday)}</b> (jami ${f(k.messagesTotal)})\n` +
+      `📄 Buyurtmalar: <b>${f(k.jobsTotal)}</b> (bugun ${k.jobsToday}, navbatda ${k.jobsQueued}, xato ${k.jobsFailed})\n` +
+      `💰 Daromad: bugun <b>${f(k.revenueToday)}</b> · 7 kun ${f(k.revenue7)} · jami <b>${f(k.revenueTotal)}</b> so'm\n` +
+      `🧾 To'lagan mijozlar: ${k.payingUsers} · kutilmoqda ${k.paymentsPending} · yo'qotilgan ${k.paymentsLost}`,
+      { parse_mode: 'HTML', reply_markup: new InlineKeyboard().webApp('📈 Dashboard (CRM)', appUrl('admin.html', key ? 'key=' + key : '')) }
+    );
+  });
+  bot.callbackQuery('topup', async ctx => { await ctx.answerCallbackQuery(); await showAmounts(ctx); });
+
+  bot.callbackQuery(/^pay:(\d+)$/, async ctx => {
+    await ctx.answerCallbackQuery();
+    awaitingAmount.delete(ctx.from.id);
+    const base = Number(ctx.match[1]);
+    if (!pay.OPTIONS.includes(base)) return;
+    await showPayment(ctx, base);
+  });
+
+  bot.callbackQuery('pay:custom', async ctx => {
+    await ctx.answerCallbackQuery();
+    awaitingAmount.add(ctx.from.id);
+    await ctx.reply(
+      `✏️ Kerakli summani yozing (so'mda).\n\n` +
+      `🔴 Minimal summa: <b>${pay.fmt(pay.MIN_CUSTOM)} so'm</b>\n` +
+      `🔴 Summa <b>000</b> bilan tugashi kerak (masalan 6000, 15000). 6545 yoki 8700 kabi summalar qabul qilinmaydi.`,
+      { parse_mode: 'HTML' }
+    );
+  });
+
+  bot.callbackQuery(/^chk:(\d+)$/, async ctx => {
+    const p = pay.get(Number(ctx.match[1]));
+    if (!p || p.user_id !== ctx.from.id) return ctx.answerCallbackQuery();
+    if (p.status === 'paid') {
+      await ctx.answerCallbackQuery("To'lov tasdiqlandi!");
+      await ctx.editMessageText(`✅ <b>To'lov tasdiqlandi!</b>\n\n+${pay.fmt(p.base)} so'm balansingizga qo'shildi.`, { parse_mode: 'HTML' }).catch(() => {});
+    } else if (p.status === 'pending') {
+      const min = Math.max(1, Math.ceil((p.expires_at - Date.now()) / 60000));
+      await ctx.answerCallbackQuery({ text: `⏳ To'lov hali kelmadi. Summa yana ${min} daqiqa band. Aniq ${pay.fmt(p.amount)} so'm yuboring.`, show_alert: true });
+    } else {
+      await ctx.answerCallbackQuery({ text: `⌛ Bu summaning muddati tugadi. "Hisobni to'ldirish" orqali yangisini oling.`, show_alert: true });
+    }
+  });
+
+  bot.callbackQuery(/^cnl:(\d+)$/, async ctx => {
+    pay.cancel(Number(ctx.match[1]), ctx.from.id);
+    await ctx.answerCallbackQuery('Bekor qilindi');
+    await ctx.editMessageText("❌ To'lov bekor qilindi.").catch(() => {});
+  });
+
+  bot.hears(BTN.history, async ctx => {
+    awaitingAmount.delete(ctx.from.id);
+    const rows = pay.history(ctx.from.id);
+    if (!rows.length) return ctx.reply("🧾 Hozircha to'lovlaringiz yo'q.");
+    const mark = { paid: "✅ to'langan", pending: '⏳ kutilmoqda', expired: '⌛ muddati tugagan', review: '🕓 tekshirilmoqda', rejected: '❌ rad etilgan', cancelled: '❌ bekor qilingan' };
+    const lines = rows.map(r => `${tashkent(r.created_at)} — <b>${pay.fmt(r.base)} so'm</b> (${pay.fmt(r.amount)}) · ${mark[r.status]}`);
+    await ctx.reply("🧾 <b>To'lovlar tarixi:</b>\n\n" + lines.join('\n'), { parse_mode: 'HTML' });
+  });
+
+  bot.hears(BTN.files, async ctx => {
+    awaitingAmount.delete(ctx.from.id);
+    const jobs = db.getUserJobs(ctx.from.id).filter(j => j.status === 'done' && j.file_path && fs.existsSync(j.file_path));
+    if (!jobs.length) return ctx.reply("📂 Hozircha tayyor fayllaringiz yo'q.");
+    const kb = new InlineKeyboard();
+    const topicOf = j => { try { const p = db.getPlanById(j.plan_id); return String((p && p.json && (p.json.topic || p.json.title)) || ''); } catch { return ''; } };
+    const cut = s => s.length > 40 ? s.slice(0, 39).trimEnd() + '…' : s;
+    jobs.slice(0, 10).forEach(j => {
+      const t = topicOf(j);
+      kb.text(`${j.kind}${t ? ' · ' + cut(t) : ''} · ${tashkent(j.created_at)}`, `file:${j.id}`).row();
+    });
+    await ctx.reply('📂 <b>Fayllarim</b> — yuborish uchun tanlang:', { parse_mode: 'HTML', reply_markup: kb });
+  });
+
+  bot.callbackQuery(/^file:(.+)$/, async ctx => {
+    const job = db.getJob(ctx.match[1]);
+    if (!job || job.user_id !== ctx.from.id || !job.file_path || !fs.existsSync(job.file_path)) {
+      return ctx.answerCallbackQuery('Fayl topilmadi');
+    }
+    await ctx.answerCallbackQuery();
+    const dir = path.dirname(job.file_path);
+    const base = path.basename(job.file_path, path.extname(job.file_path));
+    const pdfPath = path.join(dir, base + '.pdf');
+    const docxPath = path.join(dir, base + '.docx');
+    if (fs.existsSync(pdfPath)) {
+      await ctx.replyWithDocument(new InputFile(pdfPath));
+      if (fs.existsSync(docxPath)) {
+        await ctx.replyWithDocument(new InputFile(docxPath));
+      }
+    } else {
+      await ctx.replyWithDocument(new InputFile(job.file_path));
+    }
+  });
+
+  // /admin command — only for ADMIN_ID
+  bot.command('admin', async ctx => {
+    const ADMIN_ID = parseInt(process.env.ADMIN_ID || '0', 10);
+    if (!ctx.from || ctx.from.id !== ADMIN_ID) return; // silently ignore
+
+    const ADMIN_KEY = process.env.ADMIN_KEY || '';
+    const adminUrl = appUrl('admin.html', ADMIN_KEY ? 'key=' + ADMIN_KEY : '');
+
+    const keyboard = new InlineKeyboard().webApp('Admin panel', adminUrl);
+    await ctx.reply('Admin panel:', { reply_markup: keyboard });
+  });
+
+  // Receipt screenshot -> admin approves or rejects (when the exact amount was not sent)
+  bot.on(['message:photo', 'message:document'], async ctx => {
+    if (ctx.message.document && !ctx.message.document.mime_type?.startsWith('image/')) return;
+    const p = pay.receipt(ctx.from.id);
+    if (!p) return ctx.reply("Avval \"Hisobni to'ldirish\" orqali summani tanlang, keyin chekni yuboring.");
+    const uname = ctx.from.username ? '@' + ctx.from.username : 'mavjud emas';
+    const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    try {
+      await ctx.api.copyMessage(parseInt(process.env.ADMIN_ID, 10), ctx.chat.id, ctx.message.message_id, {
+        caption: `🧾 <b>Yangi to'lov cheki:</b>
+
+👤 <b>Ism:</b> ${esc(ctx.from.first_name)}
+🔗 <b>Username:</b> ${esc(uname)}
+🆔 <b>ID:</b> <code>${ctx.from.id}</code>
+💰 <b>Summa:</b> ${pay.fmt(p.amount)} so'm (balansga +${pay.fmt(p.base)})`,
+        parse_mode: 'HTML',
+        reply_markup: new InlineKeyboard().text('✅ Tasdiqlash', `rok:${p.id}`).text('❌ Rad etish', `rno:${p.id}`),
+      });
+    } catch (e) { console.error('[bot] receipt to admin failed:', e.message); }
+    await ctx.reply('Chek qabul qilindi, tez orada tekshiriladi.');
+  });
+
+  bot.callbackQuery(/^r(ok|no):(\d+)$/, async ctx => {
+    if (ctx.from.id !== parseInt(process.env.ADMIN_ID, 10)) return ctx.answerCallbackQuery();
+    const id = Number(ctx.match[2]);
+    const p = ctx.match[1] === 'ok' ? pay.markPaid(pay.get(id) || {}) : pay.reject(id);
+    if (!p || !p.user_id) {
+      await ctx.answerCallbackQuery({ text: "Allaqachon ko'rib chiqilgan.", show_alert: true });
+    } else if (ctx.match[1] === 'ok') {
+      await notifyPaid(p);
+      await ctx.answerCallbackQuery("To'lov tasdiqlandi!");
+    } else {
+      await bot.api.sendMessage(p.user_id, "To'lov tasdiqlanmadi, admin bilan bog'laning.").catch(() => {});
+      await ctx.answerCallbackQuery("To'lov rad etildi.");
+    }
+    const note = !p || !p.user_id ? '' : ctx.match[1] === 'ok' ? '\n\n✅ Tasdiqlandi' : '\n\n❌ Rad etildi';
+    await ctx.editMessageCaption({ caption: (ctx.callbackQuery.message.caption || '') + note }).catch(() => {});
+  });
+
+  // Any non-command text -> own amount if asked for, else redirect to web app
+  bot.on('message:text', async ctx => {
+    if (awaitingAmount.has(ctx.from.id)) {
+      const err = pay.customError(ctx.message.text);
+      if (err) return ctx.reply(err, { parse_mode: 'HTML' });
+      awaitingAmount.delete(ctx.from.id);
+      return showPayment(ctx, Number(ctx.message.text.replace(/[\s,.']/g, '')));
+    }
+    const keyboard = getWebAppButton();
+
+    await ctx.reply(
+      'Barcha ishlar ilova ichida bajariladi. Ilovani ochish uchun tugmani bosing.',
+      keyboard ? { reply_markup: keyboard } : {}
+    );
+  });
+
+  bot.catch(err => {
+    console.error('[bot] Error:', err.message);
+  });
+
+  _bot = bot;
+  return bot;
+}
+
+const BTN = {
+  create: '🚀 Yasash', balance: '💰 Balans', topup: "💳 Hisobni to'ldirish",
+  ref: "👥 Do'stlarni taklif qilish",
+  history: "🧾 To'lovlar tarixi", files: '📂 Fayllarim', stats: '📊 Statistika', // stats: admin only
+};
+const isAdmin = ctx => !!ctx.from && ctx.from.id === parseInt(process.env.ADMIN_ID || '0', 10);
+const awaitingAmount = new Set(); // users who tapped "Boshqa summa" and now type an amount
+
+function menuKb(admin = false) {
+  const kb = new Keyboard()
+    .text(BTN.create).text(BTN.balance).row()
+    .text(BTN.topup).text(BTN.ref).row()
+    .text(BTN.files).text(BTN.history);
+  return (admin ? kb.row().text(BTN.stats) : kb).resized();
+}
+
+const tashkent = iso => new Date(iso).toLocaleString('uz', { timeZone: 'Asia/Tashkent', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// Banner + Mini App button; falls back to plain text if the picture can't be sent
+async function sendCreateCard(ctx) {
+  const caption = '✨ <b>Yangi fayl yaratish</b>\n\nPrezentatsiya, referat, mustaqil ish, test, krossvord yoki esse — ilovani oching va buyurtma bering.';
+  try {
+    await ctx.replyWithPhoto(new InputFile(path.join(__dirname, '..', 'assets', 'create.png')), {
+      caption, parse_mode: 'HTML', reply_markup: getWebAppButton(),
+    });
+  } catch (e) {
+    await ctx.reply('Yangi fayl yaratish uchun ilovani oching:', { reply_markup: getWebAppButton() });
+  }
+}
+
+async function showAmounts(ctx) {
+  awaitingAmount.delete(ctx.from.id);
+  const kb = new InlineKeyboard();
+  pay.OPTIONS.forEach((a, i) => { kb.text(`${pay.fmt(a)} so'm`, `pay:${a}`); if (i % 2) kb.row(); });
+  kb.text('✏️ Boshqa summa', 'pay:custom');
+  await ctx.reply(
+    "💳 <b>Hisobni to'ldirish</b>\n\nKerakli summani tanlang yoki o'zingiz yozing " +
+    `(kamida ${pay.fmt(pay.MIN_CUSTOM)} so'm, summa 000 bilan tugashi kerak):`,
+    { parse_mode: 'HTML', reply_markup: kb }
+  );
+}
+
+async function showPayment(ctx, base) {
+  const p = await pay.reserve(ctx.from.id, base);
+  if (!p) return ctx.reply("⏳ Hozir barcha to'lov summalari band. Iltimos, bir necha daqiqadan keyin qayta urinib ko'ring.");
+  const min = Math.max(1, Math.round((p.expires_at - Date.now()) / 60000));
+  const owner = (process.env.CARD_OWNER || '').replace(/</g, '&lt;');
+  await ctx.reply(
+    `💳 <b>To'lov ma'lumotlari:</b>\n\n` +
+    `💰 <b>Aniq summa:</b> <code>${p.amount}</code> (${pay.fmt(p.amount)} so'm)\n` +
+    `💳 <b>Karta raqami:</b> <code>${process.env.CARD_NUMBER}</code>\n` +
+    `👤 <b>Karta egasi:</b> ${owner}\n` +
+    `⏱ Bu summa siz uchun <b>${min} daqiqa</b> band qilingan.\n` +
+    `🔴 <b>DIQQAT!</b> Aniq <b>${pay.fmt(p.amount)} so'm</b> yuborsangiz, bot to'lovni darhol avtomatik tasdiqlaydi.\n` +
+    `🔴 Agar aniq summani yubormasangiz yoki ${pay.RESERVE_MIN} daqiqadan keyin yuborsangiz, to'lov avtomatik tasdiqlanmaydi. Bunday holda to'lov chekining rasmini (skrinshot) shu yerga yuboring, admin qo'lda tasdiqlaydi.`,
+    {
+      parse_mode: 'HTML',
+      reply_markup: new InlineKeyboard()
+        .copyText('📋 Karta raqamini nusxalash', (process.env.CARD_NUMBER || '').replace(/\s/g, '')).row()
+        .copyText('📋 Summani nusxalash', String(p.amount)).row()
+        .text("✅ To'lovni tekshirish", `chk:${p.id}`).text('❌ Bekor qilish', `cnl:${p.id}`),
+    }
+  );
+}
+
+/** Called when a bank SMS matched a reservation: tell the user and the admin. */
+async function notifyPaid(p) {
+  if (!_bot) return;
+  const u = db.getUser(p.user_id);
+  await _bot.api.sendMessage(
+    p.user_id,
+    `🎉 <b>To'lov tasdiqlandi!</b>\n\n+${pay.fmt(p.base)} so'm qo'shildi.\n💰 Balansingiz: <b>${pay.fmt(u ? u.balance : p.base)} so'm</b>`,
+    { parse_mode: 'HTML' }
+  ).catch(() => {});
+  const admin = parseInt(process.env.ADMIN_ID || '0', 10);
+  if (admin) await _bot.api.sendMessage(admin, `✅ Avto-tasdiqlandi: ${p.user_id}, summa ${p.amount} (+${p.base})`).catch(() => {});
+}
+
+function getBot() {
+  return _bot;
+}
+
+module.exports = { notifyPaid, createBot, setTunnelUrl, getBot, appUrl };

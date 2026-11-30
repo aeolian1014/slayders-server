@@ -1,0 +1,9 @@
+PPt.rar
+node_modules/
+data/
+jobs/
+logs/
+.env
+*.log
+scratch/
+_reports/
