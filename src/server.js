@@ -537,10 +537,9 @@ if (!BOT_TOKEN) {
       }
       setTunnelUrl(tunnelUrl);
 
-      // Publish the new server address + any changed app files to the fixed GitHub Pages site
-      const { publishApi, publishSite } = require('./publish');
+      // Publish the new server address to the fixed GitHub Pages site
+      const { publishApi } = require('./publish');
       publishApi(tunnelUrl).then(() => log('api.json published'), err => log('api.json publish failed:', err.message));
-      publishSite().then(n => n && log(`site files published: ${n}`), err => log('site publish failed:', err.message));
 
       // Create bot and set tunnel URL for web app button
       bot = createBot(BOT_TOKEN);
@@ -557,9 +556,12 @@ if (!BOT_TOKEN) {
         log('Could not set chat menu button:', err.message);
       }
 
-      // Start long polling
+      // Start long polling with drop_pending_updates and error handling
       bot.start({
+        drop_pending_updates: true,
         onStart: () => log('Bot long polling started'),
+      }).catch(err => {
+        log('Bot long polling stopped:', err.message);
       });
 
     } catch (err) {
@@ -568,7 +570,10 @@ if (!BOT_TOKEN) {
       bot = createBot(BOT_TOKEN);
       if (bot) {
         setBot(bot);
-        bot.start({ onStart: () => log('Bot started (no tunnel)') });
+        bot.start({
+          drop_pending_updates: true,
+          onStart: () => log('Bot started (no tunnel)'),
+        }).catch(err => log('Bot polling error:', err.message));
       }
     }
   })();
