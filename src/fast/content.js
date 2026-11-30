@@ -14,13 +14,26 @@ function sizeToCount(size) {
   return Math.max(8, Math.min(20, n));
 }
 
+function extractPlanItems(details) {
+  if (!details) return [];
+  if (Array.isArray(details)) return details.map(s => String(s).trim()).filter(Boolean);
+  const text = String(details).trim();
+  const parts = text.split(/(?:^|\n|\s*,\s*|\s*;\s*)\s*(?:\d+[\.\)]\s*|[•\-*]\s*)/).map(s => s.trim()).filter(Boolean);
+  if (parts.length >= 2) return parts;
+  return text.split(/[\n;]+/).map(s => s.replace(/^\s*\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+}
+
 function buildPrompt(plan, count, attachText, userImagesCount = 0) {
   const year = new Date().getFullYear();
   const userImgHint = userImagesCount > 0
     ? `\nMUHIM: Foydalanuvchi taqdimot uchun ${userImagesCount} ta rasm yuklagan. Taqdimot ichida kamida ${Math.min(userImagesCount, 3)} ta slaydni "split_image" layoutida ("image": "img2", "img3" va h.k.) qilib yozing, shunda yuklangan rasmlar taqdimot slaydlarida aks etadi.\n`
     : '';
+  const planItems = extractPlanItems(plan.details || plan.outline);
+  const planItemsPrompt = planItems.length >= 2
+    ? `\nMUHIM REJA SHARTI (AGENDA): Taqdimotning 2-slaydi "agenda" (Reja) bo'lib, uning "items" ro'yxatida AYNAN QUYIDAGI ${planItems.length} ta reja bandi (o'zgartirilmasdan va tushirib qoldirilmasdan) kiritilishi SHART:\n${planItems.map((it, idx) => `${idx + 1}. ${it}`).join('\n')}\n`
+    : '';
   return `You are an expert Uzbek university presentation writer. Write the full content of a student presentation as ONE strict JSON object. Output ONLY the JSON, no markdown, no commentary.
-${userImgHint}
+${userImgHint}${planItemsPrompt}
 ORDER:
 - Topic: ${plan.topic || plan.title}
 - Subject (fan): ${plan.subject || ''}
@@ -77,7 +90,7 @@ const clamp = (v, n) => {
 const arr = (v, min, max) => (Array.isArray(v) ? v : []).slice(0, max);
 
 /** Validate and clamp every slide; throw if the deck is unusable. */
-function normalize(raw, count) {
+function normalize(raw, count, plan = null) {
   if (!raw || !Array.isArray(raw.slides) || raw.slides.length < 5) throw new Error('content: too few slides');
   const out = [];
   for (const s of raw.slides) {
@@ -87,8 +100,24 @@ function normalize(raw, count) {
     switch (s.layout) {
       case 'cover': o = { layout: 'cover', title: clamp(s.title, 80), subtitle: clamp(s.subtitle, 110), image: s.image }; break;
       case 'agenda': {
-        const items = arr(s.items, 3, 6).map(i => ({ t: clamp(i && i.t, 45), d: clamp(i && i.d, 70) })).filter(i => i.t);
-        if (items.length >= 3) o = { layout: 'agenda', title: clamp(s.title || 'Reja', 30), items };
+        const planItems = extractPlanItems(plan && (plan.details || plan.outline));
+        let items;
+        if (planItems.length >= 2) {
+          items = planItems.map((title, idx) => {
+            const aiItem = (s.items && s.items[idx]) || {};
+            let itTitle = title;
+            let itDesc = aiItem.d || '';
+            if (itTitle.includes(':') && !itDesc) {
+              const parts = itTitle.split(':');
+              itTitle = parts[0].trim();
+              itDesc = parts.slice(1).join(':').trim();
+            }
+            return { t: clamp(itTitle, 45), d: clamp(itDesc, 70) };
+          });
+        } else {
+          items = arr(s.items, 3, 10).map(i => ({ t: clamp(i && i.t, 45), d: clamp(i && i.d, 70) })).filter(i => i.t);
+        }
+        if (items.length >= 2) o = { layout: 'agenda', title: clamp(s.title || 'Reja', 30), items };
         break;
       }
       case 'cards': {
@@ -139,6 +168,29 @@ function normalize(raw, count) {
   }
   // force the frame: cover first, references before closing, closing last
   if (!out.length || out[0].layout !== 'cover') out.unshift({ layout: 'cover', title: '', subtitle: '', image: 'img1' });
+
+  // Guarantee agenda slide at index 1 matches the plan 100%
+  const planItems = extractPlanItems(plan && (plan.details || plan.outline));
+  if (planItems.length >= 2) {
+    const existingAgendaIdx = out.findIndex(s => s.layout === 'agenda');
+    const existingItems = (existingAgendaIdx !== -1 && out[existingAgendaIdx].items) || [];
+    const agendaItems = planItems.map((title, idx) => {
+      const existingItem = existingItems[idx] || {};
+      let itTitle = title, itDesc = existingItem.d || '';
+      if (itTitle.includes(':') && !itDesc) {
+        const parts = itTitle.split(':');
+        itTitle = parts[0].trim();
+        itDesc = parts.slice(1).join(':').trim();
+      }
+      return { t: clamp(itTitle, 45), d: clamp(itDesc, 70) };
+    });
+    const forcedAgenda = { layout: 'agenda', title: 'Reja', items: agendaItems };
+    if (existingAgendaIdx !== -1) {
+      out.splice(existingAgendaIdx, 1);
+    }
+    out.splice(1, 0, forcedAgenda);
+  }
+
   if (out[out.length - 1].layout !== 'closing') out.push({ layout: 'closing', title: "E'tiboringiz uchun rahmat!", subtitle: '', image: 'img4' });
 
   const hasRefs = out.some(s => /adabiyot|manba|bibliograf/i.test(s.title || ''));
@@ -196,7 +248,7 @@ async function writeContent(plan, jobDir, attachText, userImagesCount = 0) {
     if (!r.ok) throw new Error(r.text.slice(0, 200));
     let raw = parseJson(r.text);
     if (!raw || !Array.isArray(raw.slides)) { raw = salvage(r.text); if (raw) partial.push(raw); throw new Error('content: answer cut off or not JSON'); }
-    return normalize(raw, count);
+    return normalize(raw, count, plan);
   };
   const first = attempt(80);
   const second = new Promise((res, rej) => setTimeout(() => (finished ? rej(new Error('not needed')) : attempt(70).then(res, rej)), HEDGE_S * 1000));
@@ -204,9 +256,9 @@ async function writeContent(plan, jobDir, attachText, userImagesCount = 0) {
     return await Promise.any([first, second]);
   } catch (err) {
     console.warn('[fast] content calls failed:', (err.errors || [err]).map(e => e.message).join(' | '));
-    if (partial.length) { console.warn('[fast] using the slides that arrived before the cut-off'); return normalize(partial[0], count); }
+    if (partial.length) { console.warn('[fast] using the slides that arrived before the cut-off'); return normalize(partial[0], count, plan); }
     throw err;
   } finally { finished = true; }
 }
 
-module.exports = { salvage, uz, writeContent, sizeToCount, ICONS, LAYOUTS, clamp, normalize, parseJson };
+module.exports = { salvage, uz, writeContent, sizeToCount, ICONS, LAYOUTS, clamp, normalize, parseJson, extractPlanItems };

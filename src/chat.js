@@ -242,6 +242,32 @@ Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
       addMessage(userId, 'assistant', safeQuestionnaire);
       return { reply: safeQuestionnaire, plan: null };
     }
+
+    // Reja bandlari rules:
+    // 1. If bot created the plan itself (user did not provide a custom outline):
+    //    The number of points EXCLUDING conclusion (Xulosa) MUST NOT exceed 5.
+    // 2. If user provided their own reja: use user's reja as given.
+    // 3. Ensure plan.details and reply text list match 100% identically!
+    const userSuppliedReja = /(?:reja\s*:|rejam\s*:|\b1[\.\)]\s+.+\b2[\.\)]\s+)/i.test(userText) ||
+      history.some(m => m.role === 'user' && /(?:reja\s*:|rejam\s*:|\b1[\.\)]\s+.+\b2[\.\)]\s+)/i.test(m.text));
+
+    if (plan.details) {
+      let items = extractPlanItems(plan.details);
+      if (!userSuppliedReja && items.length > 0) {
+        const nonXulosa = items.filter(it => !/xulosa|yakun|tavsiya/i.test(it));
+        const xulosa = items.find(it => /xulosa|yakun|tavsiya/i.test(it)) || 'Xulosa';
+        if (nonXulosa.length > 5) {
+          const finalItems = [...nonXulosa.slice(0, 5), xulosa];
+          plan.details = finalItems.map((it, i) => `${i + 1}. ${it}`).join(', ');
+          items = finalItems;
+        }
+      }
+      // Guarantee reply lists exactly the final items under Reja bandlari:
+      if (items.length > 0 && /Reja bandlari:/i.test(reply)) {
+        const rejaListText = items.map((it, i) => `  ${i + 1}. ${it}`).join('\n');
+        reply = reply.replace(/(Reja bandlari:?\s*\n)(?:[\s\S]*?)(\n\s*(?:Pastdagi|\n|$))/i, (m, p1, p2) => p1 + rejaListText + p2);
+      }
+    }
   }
 
   addMessage(userId, 'assistant', reply);
@@ -249,4 +275,13 @@ Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
   return { reply, plan };
 }
 
-module.exports = { chat, parsePlan, extractText };
+function extractPlanItems(details) {
+  if (!details) return [];
+  if (Array.isArray(details)) return details.map(s => String(s).trim()).filter(Boolean);
+  const text = String(details).trim();
+  const parts = text.split(/(?:^|\n|\s*,\s*|\s*;\s*)\s*(?:\d+[\.\)]\s*|[•\-*]\s*)/).map(s => s.trim()).filter(Boolean);
+  if (parts.length >= 2) return parts;
+  return text.split(/[\n;]+/).map(s => s.replace(/^\s*\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+}
+
+module.exports = { chat, parsePlan, extractText, extractPlanItems };

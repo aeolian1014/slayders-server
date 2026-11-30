@@ -493,18 +493,18 @@ async function agenda(ctx, d) {
   const dark = ctx.dark = false;
   const s = await newSlide(ctx, dark);
   let y = header(ctx, s, dark, 'Taqdimot rejasi', d.title || 'Reja');
-  const n = d.items.length, rows = Math.ceil(n / 2), gap = 0.28, cw = (CW - 0.4) / 2;
-  const ch = Math.min(rows <= 2 ? 1.9 : 1.5, (BOTTOM - y - gap * (rows - 1)) / rows);
+  const n = d.items.length, rows = Math.ceil(n / 2), gap = rows <= 3 ? 0.28 : 0.18, cw = (CW - 0.4) / 2;
+  const ch = Math.min(rows <= 2 ? 1.9 : rows === 3 ? 1.5 : 1.15, (BOTTOM - y - gap * (rows - 1)) / rows);
   y += Math.max(0, (BOTTOM - y - (ch * rows + gap * (rows - 1))) * 0.35);
   for (let i = 0; i < n; i++) {
     const col = i < rows ? 0 : 1, row = col === 0 ? i : i - rows;
     const x = M + col * (cw + 0.4), cy = y + row * (ch + gap), it = d.items[i];
     card(s, T, dark, x, cy, cw, ch);
-    s.addShape('rect', { x, y: cy + 0.18, w: 0.07, h: ch - 0.36, fill: { color: T.accL }, line: { type: 'none' } });
-    text(s, String(i + 1).padStart(2, '0'), { x: x + 0.3, y: cy, w: 0.95, h: ch, pt: 30, bold: true, color: T.accL, fontFace: T.head, valign: 'middle' });
+    s.addShape('rect', { x, y: cy + (rows <= 3 ? 0.18 : 0.12), w: 0.07, h: ch - (rows <= 3 ? 0.36 : 0.24), fill: { color: T.accL }, line: { type: 'none' } });
+    text(s, String(i + 1).padStart(2, '0'), { x: x + 0.3, y: cy, w: 0.95, h: ch, pt: rows <= 3 ? 30 : 22, bold: true, color: T.accL, fontFace: T.head, valign: 'middle' });
     const tw = cw - 1.5;
-    const tt = fitText(it.t, tw, ch * 0.5, 19, 14, { bold: true, font: T.body });
-    const dd = it.d ? fitText(it.d, tw, ch - 0.16 - tt.h - 0.06, 15, 12, { font: T.body }) : { h: 0 };
+    const tt = fitText(it.t, tw, ch * 0.5, rows <= 3 ? 19 : 16, 13, { bold: true, font: T.body });
+    const dd = it.d ? fitText(it.d, tw, ch - 0.16 - tt.h - 0.06, rows <= 3 ? 15 : 13, 11, { font: T.body }) : { h: 0 };
     const top = cy + (ch - tt.h - (it.d ? dd.h + 0.06 : 0)) / 2;
     text(s, tt.text, { x: x + 1.3, y: top, w: tw, h: tt.h + 0.02, pt: tt.pt, bold: true, color: T.ink, fontFace: T.body });
     if (it.d) text(s, dd.text, { x: x + 1.3, y: top + tt.h + 0.06, w: tw, h: dd.h + 0.02, pt: dd.pt, color: T.muted, fontFace: T.body });
