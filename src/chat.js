@@ -47,21 +47,37 @@ function readSystemPrompt() {
   }
 }
 
+function repairTruncatedPlanJson(raw) {
+  let s = raw.trim();
+  // Remove trailing incomplete key if cut off after a comma or colon
+  s = s.replace(/,\s*"[^"]*"?\s*:?\s*$/, '');
+  // Count unescaped quotes
+  let inStr = false, esc = false;
+  for (let i = 0; i < s.length; i++) {
+    if (esc) { esc = false; continue; }
+    if (s[i] === '\\') { esc = true; continue; }
+    if (s[i] === '"') inStr = !inStr;
+  }
+  if (inStr) s += '"';
+  if (!s.endsWith('}')) s += '}';
+  return JSON.parse(s);
+}
+
 /**
- * Parse <<<PLAN>>> ... <<<END>>> block from text.
+ * Parse <<<PLAN>>> ... <<<END>>> block from text (with recovery if truncated).
  * Returns { reply: string, plan: object|null }
  */
 function parsePlan(text) {
   const startIdx = text.indexOf(PLAN_START);
-  const endIdx   = text.indexOf(PLAN_END);
-
-  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+  if (startIdx === -1) {
     return { reply: text.trim(), plan: null };
   }
 
-  const jsonStr = text.slice(startIdx + PLAN_START.length, endIdx).trim();
+  const endIdx = text.indexOf(PLAN_END, startIdx + PLAN_START.length);
+  const hasEnd = endIdx !== -1 && endIdx > startIdx;
+  const jsonStr = (hasEnd ? text.slice(startIdx + PLAN_START.length, endIdx) : text.slice(startIdx + PLAN_START.length)).trim();
   const before  = text.slice(0, startIdx);
-  const after   = text.slice(endIdx + PLAN_END.length);
+  const after   = hasEnd ? text.slice(endIdx + PLAN_END.length) : '';
   let reply     = (before + after).replace(/\n{3,}/g, '\n\n').trim();
 
   // Strip any accidental developer words or "JSON" phrases from user-facing text
@@ -76,13 +92,21 @@ function parsePlan(text) {
     .trim();
 
   try {
-    const plan = JSON.parse(jsonStr);
+    const plan = hasEnd ? JSON.parse(jsonStr) : repairTruncatedPlanJson(jsonStr);
     // title holds the student's own wording; never let a reworded topic reach the file
     if (plan && plan.title) plan.topic = plan.title;
+    // If truncated mid-details, recover the full Reja list from the chat reply
+    if (!hasEnd && plan) {
+      const m = /Reja bandlari:?[\s*]*\n([\s\S]*?)(?:\n\s*Pastdagi|\n\n|$)/i.exec(reply);
+      if (m) {
+        const items = m[1].split('\n').map(l => l.replace(/^\s*\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+        if (items.length >= 2) plan.details = items.map((it, i) => `${i + 1}. ${it}`).join(', ');
+      }
+    }
     return { reply, plan };
   } catch {
-    // Malformed JSON — return whole text, no plan
-    return { reply: text.trim(), plan: null };
+    // Even if JSON failed to parse, never leak raw <<<PLAN>>> JSON into user chat
+    return { reply: reply || before.trim(), plan: null };
   }
 }
 
