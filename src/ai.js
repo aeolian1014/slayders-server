@@ -108,7 +108,7 @@ function releaseGemini() {
   else geminiActive = Math.max(0, geminiActive - 1);
 }
 
-const GEMINI_API_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.0-flash'];
+const GEMINI_API_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
 
 async function callGeminiApi(apiKey, prompt) {
   let lastErr = '';

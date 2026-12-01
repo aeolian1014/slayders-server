@@ -12,6 +12,7 @@ const SYSTEM_PROMPT_PATH = path.join(__dirname, 'prompts', 'chat-system.md');
 
 const PLAN_START = '<<<PLAN>>>';
 const PLAN_END   = '<<<END>>>';
+const activeServiceByUser = new Map(); // remembers selected service from Home screen across questionnaire turns
 
 // Simple concurrency semaphore: max 2 simultaneous chat calls
 const CHAT_CONCURRENCY = 2;
@@ -207,7 +208,7 @@ async function chat(userId, userText, attachments = [], service = "") {
 
   let { reply, plan } = parsePlan(result.text);
 
-  const requestedKind = detectRequestedKind(userText, history, service);
+  const requestedKind = detectRequestedKind(userText, history, service, userId);
   const DEFAULT_SIZES = {
     prezentatsiya: '10 slayd',
     referat: '15 bet',
@@ -235,6 +236,9 @@ async function chat(userId, userText, attachments = [], service = "") {
       if (!plan.size || /slayd/i.test(plan.size) && requestedKind !== 'prezentatsiya') {
         plan.size = DEFAULT_SIZES[requestedKind] || '';
       }
+      if (SERVICE_LABELS[requestedKind]) {
+        reply = reply.replace(/(\*\*Ish turi:\*\*\s*)([^\n]+)/i, `$1${SERVICE_LABELS[requestedKind]}`);
+      }
     }
 
     // Check if the immediately preceding assistant message was the questionnaire
@@ -255,8 +259,10 @@ async function chat(userId, userText, attachments = [], service = "") {
       const topicName = plan.title || plan.topic || userText.slice(0, 60);
       const hasAttachments = attachments && attachments.length > 0;
       const attText = hasAttachments ? "\nYuklangan fayl va rasmlaringiz qabul qilindi, ishni tayyorlashda ulardan foydalanamiz.\n" : "";
+      const svcLabel = SERVICE_LABELS[requestedKind] || '';
+      const headerLine = svcLabel ? `${svcLabel} uchun mavzu qabul qilindi: «${topicName}»!` : `Mavzu qabul qilindi: «${topicName}»!`;
 
-      const safeQuestionnaire = `Mavzu qabul qilindi: «${topicName}»!${attText}
+      const safeQuestionnaire = `${headerLine}${attText}
 Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
 1. **Ism va familiyangiz** (talaba / bajaruvchi)
 2. **Qabul qiluvchi** (o‘qituvchi / ilmiy rahbar)
@@ -303,23 +309,36 @@ Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
   return { reply, plan };
 }
 
-function detectRequestedKind(userText, history, service) {
+function matchKindInText(t) {
+  if (!t) return null;
+  if (/\breferat\b/i.test(t)) return 'referat';
+  if (/\bmustaqil\s*ish\b/i.test(t)) return 'mustaqil_ish';
+  if (/\b(?:test|savollar)\b/i.test(t)) return 'test';
+  if (/\b(?:krossvord|crossword)\b/i.test(t)) return 'krossvord';
+  if (/\bswot\b/i.test(t)) return 'swot';
+  if (/\bt[\s-]*chizma\b/i.test(t)) return 't_chizma';
+  if (/\b(?:esse|insho)\b/i.test(t)) return 'esse';
+  if (/\b(?:prezentatsiya|slayd|taqdimot)\b/i.test(t)) return 'prezentatsiya';
+  return null;
+}
+
+function detectRequestedKind(userText, history, service, userId) {
   const valid = ['prezentatsiya', 'referat', 'mustaqil_ish', 'test', 'krossvord', 'esse', 'swot', 't_chizma'];
-  if (service && valid.includes(service)) return service;
-  const recentTexts = [userText];
-  for (let i = history.length - 1; i >= 0 && recentTexts.length < 4; i--) {
-    if (history[i].role === 'user') recentTexts.push(history[i].text);
+  if (service && valid.includes(service)) {
+    if (userId != null) activeServiceByUser.set(userId, service);
+    return service;
   }
-  for (const t of recentTexts) {
-    if (!t) continue;
-    if (/\breferat\b/i.test(t)) return 'referat';
-    if (/\bmustaqil\s*ish\b/i.test(t)) return 'mustaqil_ish';
-    if (/\b(?:test|savollar)\b/i.test(t)) return 'test';
-    if (/\b(?:krossvord|crossword)\b/i.test(t)) return 'krossvord';
-    if (/\bswot\b/i.test(t)) return 'swot';
-    if (/\bt[\s-]*chizma\b/i.test(t)) return 't_chizma';
-    if (/\b(?:esse|insho)\b/i.test(t)) return 'esse';
-    if (/\b(?:prezentatsiya|slayd|taqdimot)\b/i.test(t)) return 'prezentatsiya';
+  const direct = matchKindInText(userText);
+  if (direct) {
+    if (userId != null) activeServiceByUser.set(userId, direct);
+    return direct;
+  }
+  if (userId != null && activeServiceByUser.has(userId)) {
+    return activeServiceByUser.get(userId);
+  }
+  for (let i = history.length - 1; i >= Math.max(0, history.length - 6); i--) {
+    const found = matchKindInText(history[i].text);
+    if (found) return found;
   }
   return null;
 }

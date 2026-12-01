@@ -97,8 +97,8 @@ async function writeSections(plan, ol, attachText, items, jobDir, kind) {
       const s = items.find(x => x.id === id);
       const bl = parseBlocks(got[id] || '');
       const wc = blocksWords(bl);
-      if (wc >= s.w * 0.45) val[id] = bl; else complete = false;
-      if (wc >= s.w * 0.45 && wc < s.w * 0.7) complete = complete && true;
+      if (wc >= 20) val[id] = bl;
+      if (wc < s.w * 0.45) complete = false;
     }
     if (!Object.keys(val).length) throw new Error('no section parsed');
     return { value: val, complete };
