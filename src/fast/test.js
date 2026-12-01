@@ -61,8 +61,9 @@ async function build(plan, jobDir, attachText) {
   qs.forEach((q, i) => { const o = q.o.slice(), c = o[q.k]; o.splice(q.k, 1); o.splice(targets[i], 0, c); q.o = o; q.k = targets[i]; });
 
   const topic = uz(field(plan.topic || plan.title, 200));
+  const titleText = /test\s*savollar/i.test(topic) ? topic.toUpperCase() : `${topic.toUpperCase()} FANIDAN TEST SAVOLLARI`;
   const ch = [];
-  ch.push(D.P(`${topic.toUpperCase()} FANIDAN TEST SAVOLLARI`, { size: 28, bold: true, align: 'c', after: 80, line: 276 }));
+  ch.push(D.P(titleText, { size: 28, bold: true, align: 'c', after: 80, line: 276 }));
   ch.push(D.P('Har bir savol bo‘yicha bitta to‘g‘ri javob variantini belgilang', { size: 24, italics: true, align: 'c', after: 240, line: 276 }));
   qs.forEach((q, i) => {
     ch.push(D.P(`${i + 1}. ${q.s}`, { size: 24, bold: true, align: 'j', line: 276, before: i ? 100 : 0, keepNext: true, keepLines: true }));

@@ -70,8 +70,8 @@ async function buildMini(plan, jobDir, attachText) {
     accept: t => {
       const p = uz(t.replace(/\*\*|^#+\s*/gm, '').replace(/\s+/g, ' ').trim());
       const n = words(p);
-      if (n < 80 || !/Xulosa qilib aytganda/i.test(p)) throw new Error('mini: bad text (' + n + ' words)');
-      return { value: p, complete: n <= 190 };
+      if (n < 40) throw new Error('mini: bad text (' + n + ' words)');
+      return { value: p, complete: n >= 100 && n <= 200 && /Xulosa/i.test(p) };
     },
   });
   const topic = uz(field(plan.topic || plan.title, 200));
@@ -89,10 +89,10 @@ async function buildNumbered(plan, jobDir, attachText) {
   const got = await Promise.all(TITLES.map(sec => ask(numberedPrompt(plan, attachText, sec), {
     jobDir, tag: sec.id, timeoutSec: 70, hedgeS: 38, maxLaunch: 3,
     accept: t => {
-      const bl = parseBlocks(t).filter(b => b.t === 'p');
-      const n = bl.reduce((a, b) => a + words(b.text), 0);
-      if (n < sec.w * 0.4) throw new Error('too short (' + n + ')');
-      return { value: bl.map(b => b.text.replace(/\*\*/g, '')), complete: n >= sec.w * 0.7 };
+      const bl = parseBlocks(t).map(b => b.t === 'p' ? b.text : b.t === 'ul' ? b.items.join('. ') : '').filter(Boolean);
+      const n = bl.reduce((a, p) => a + words(p), 0);
+      if (n < 20) throw new Error('too short (' + n + ')');
+      return { value: bl.map(p => p.replace(/\*\*/g, '')), complete: n >= sec.w * 0.5 };
     },
   })));
   let no = 0;

@@ -147,10 +147,11 @@ async function build(plan, jobDir, attachText) {
   if (!L || L.words.length < MIN_PLACED) throw new Error('crossword: only ' + (L ? L.words.length : 0) + ' words fit');
 
   const topic = uz(field(plan.topic || plan.title, 200));
+  const titleText = /krossvord/i.test(topic) ? topic.toUpperCase() : `${topic.toUpperCase()} FANIDAN KROSSVORD`;
   const W = 11906 - D.cm(3) - D.cm(1.5);
   const hd = (t, o = {}) => D.P(t, { size: 28, bold: true, align: 'c', after: 120, ...o });
   const ch = [];
-  ch.push(hd(`${topic.toUpperCase()} FANIDAN KROSSVORD`));
+  ch.push(hd(titleText));
   ch.push(D.P('Krossvord katakchalarini berilgan ta’riflar asosida to‘ldiring.', { size: 24, italics: true, align: 'c', after: 200 }));
   ch.push(gridTable(L, false));
   const dirs = [[0, 'Eniga (gorizontal):'], [1, 'Bo‘yiga (vertikal):']];
