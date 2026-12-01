@@ -316,8 +316,151 @@ function createBot(token) {
     await ctx.editMessageCaption({ caption: (ctx.callbackQuery.message.caption || '') + note }).catch(() => {});
   });
 
+  // Convert between file types: Referat/Mustaqil ish <-> Prezentatsiya (full price, built from scratch using source content)
+  bot.callbackQuery(/^conv:([a-f0-9]+):([a-z_]+)$/, async ctx => {
+    const jobId = ctx.match[1];
+    const targetKind = ctx.match[2];
+    const job = db.getJob(jobId);
+    if (!job || job.user_id !== ctx.from.id || job.status !== 'done') {
+      return ctx.answerCallbackQuery({ text: 'Fayl topilmadi.', show_alert: true });
+    }
+    const { ladderFor } = require('./pricing');
+    const ladder = ladderFor(targetKind, 'ordinary');
+    if (!ladder) return ctx.answerCallbackQuery({ text: 'Tur topilmadi.', show_alert: true });
+
+    const isAdmin = require('./admins').isAdmin(ctx.from.id);
+    const isFreeKind = !db.hasUsedFreeForKind(ctx.from.id, targetKind);
+    const LABELS = { prezentatsiya: 'Prezentatsiya', referat: 'Referat', mustaqil_ish: 'Mustaqil ish' };
+    const kb = new InlineKeyboard();
+    Object.entries(ladder.sizes).forEach(([sz, pr], idx) => {
+      const priceLabel = isAdmin ? 'bepul' : isFreeKind ? '1-marta bepul' : `${pr.toLocaleString('ru-RU')} so‘m`;
+      kb.text(`${sz} ${ladder.unit} (${priceLabel})`, `convgo:${jobId}:${targetKind}:${sz}`);
+      if (idx % 2 === 1) kb.row();
+    });
+    await ctx.answerCallbackQuery();
+    await ctx.reply(
+      `🔄 <b>${LABELS[targetKind] || targetKind}</b> ga o‘tkazish uchun hajmni tanlang:\n<i>(Eslatma: ma’lumotlar 0 dan qayta ishlanadi, oddiy buyurtma narxida hisoblanadi)</i>`,
+      { parse_mode: 'HTML', reply_markup: kb }
+    );
+  });
+
+  bot.callbackQuery(/^convgo:([a-f0-9]+):([a-z_]+):(\d+)$/, async ctx => {
+    const [, jobId, targetKind, szStr] = ctx.match;
+    const size = parseInt(szStr, 10);
+    const srcJob = db.getJob(jobId);
+    if (!srcJob || srcJob.user_id !== ctx.from.id || srcJob.status !== 'done') {
+      return ctx.answerCallbackQuery({ text: 'Asl fayl topilmadi.', show_alert: true });
+    }
+    const srcPlan = db.getPlanById(srcJob.plan_id);
+    const { priceFor, sizeText } = require('./pricing');
+    const isAdmin = require('./admins').isAdmin(ctx.from.id);
+    const isFreeKind = !db.hasUsedFreeForKind(ctx.from.id, targetKind);
+    const refCredits = db.getReferralCredits(ctx.from.id);
+    let usedRefCredit = false;
+    let price = 0;
+    if (!isAdmin && !isFreeKind) {
+      if (refCredits > 0) { usedRefCredit = true; }
+      else { price = priceFor(targetKind, 'ordinary', size); }
+    }
+    const user = db.getUser(ctx.from.id);
+    if (!user || user.balance < price) {
+      return ctx.answerCallbackQuery({
+        text: `Balans yetarli emas! Kerak: ${price.toLocaleString('ru-RU')} so'm`,
+        show_alert: true,
+      });
+    }
+    if (price > 0) db.adjustUserBalance(ctx.from.id, -price);
+    else if (usedRefCredit) db.useReferralCredit(ctx.from.id);
+
+    // Attach the source file (docx or pptx) so the new job uses all its exact content
+    const attIds = [];
+    const srcDocx = srcJob.file_path && srcJob.file_path.replace(/\.pdf$/i, '.docx');
+    const srcToAttach = (srcDocx && fs.existsSync(srcDocx)) ? srcDocx : srcJob.file_path;
+    if (srcToAttach && fs.existsSync(srcToAttach)) {
+      const attId = db.addAttachment(ctx.from.id, path.basename(srcToAttach), srcToAttach);
+      attIds.push(attId);
+    }
+
+    const baseJson = srcPlan ? srcPlan.json : {};
+    const newPlanJson = {
+      ...baseJson,
+      kind: targetKind,
+      size: sizeText(targetKind, 'ordinary', size) || `${size}`,
+      tier: 'ordinary',
+      attachments: attIds,
+    };
+    const newPlanId = db.addPlan(ctx.from.id, newPlanJson);
+    db.setPlanStatus(newPlanId, 'started');
+    const { enqueueJob } = require('./jobs');
+    const newJob = enqueueJob(ctx.from.id, newPlanId, targetKind, 'ordinary', price, usedRefCredit);
+
+    await ctx.answerCallbackQuery('Buyurtma qabul qilindi!');
+    await ctx.editMessageText(`⏳ <b>${newPlanJson.title || 'Fayl'}</b> (${newPlanJson.size}) tayyorlanmoqda...`, { parse_mode: 'HTML' }).catch(() => {});
+  });
+
+  // Edit / Expand existing finished file
+  bot.callbackQuery(/^editjob:([a-f0-9]+)$/, async ctx => {
+    const jobId = ctx.match[1];
+    const job = db.getJob(jobId);
+    if (!job || job.user_id !== ctx.from.id || job.status !== 'done') {
+      return ctx.answerCallbackQuery({ text: 'Fayl topilmadi.', show_alert: true });
+    }
+    pendingEditJob.set(ctx.from.id, jobId);
+    await ctx.answerCallbackQuery();
+    const isSlides = job.kind === 'prezentatsiya';
+    const expandNote = isSlides ? '' : '\n• Har bir qo‘shilgan bet (kengaytirish): <b>500 so‘m</b> (masalan: «3 bet qo‘sh»)';
+    await ctx.reply(
+      `✏️ <b>Tahrirlash rejimi yoqildi!</b>\n\nFaqat o‘zgartirilishi kerak bo‘lgan joyni yozing (masalan: «Rejani quyidagiga almashtir: ...», «2-rasmni o‘chir», «Muallifni Aliyev Vali qil»${isSlides ? '' : ', «3 bet kengaytir»'}).\n\n<i>Narxlar:</i>\n• 1–3 ta kichik o‘zgartirish: <b>1 000 so‘m</b>\n• 3 tadan ko‘p o‘zgartirish: <b>2 000 so‘m</b>${expandNote}`,
+      { parse_mode: 'HTML' }
+    );
+  });
+
   // Any non-command text -> own amount if asked for, else natural AI chat
   bot.on('message:text', async ctx => {
+    if (pendingEditJob.has(ctx.from.id)) {
+      const srcJobId = pendingEditJob.get(ctx.from.id);
+      pendingEditJob.delete(ctx.from.id);
+      const srcJob = db.getJob(srcJobId);
+      const text = String(ctx.message.text || '').trim();
+      if (srcJob && srcJob.status === 'done' && text) {
+        const isSlides = srcJob.kind === 'prezentatsiya';
+        const expM = !isSlides && /(\d+)\s*(?:bet|sahifa|varaq)/i.exec(text);
+        const expandPages = expM ? Math.min(20, Math.max(1, parseInt(expM[1], 10))) : 0;
+        const editCount = expandPages > 0 && !/(?:almashtir|o['‘]zgartir|o['‘]chir|qil|tuzat|yoz)/i.test(text) ? 0 : (text.split(/[,;\n]+/).length > 3 ? 4 : 1);
+        const { editPrice } = require('./pricing');
+        const isAdmin = require('./admins').isAdmin(ctx.from.id);
+        const price = isAdmin ? 0 : editPrice(editCount, expandPages);
+        const user = db.getUser(ctx.from.id);
+        if (!user || user.balance < price) {
+          return ctx.reply(`Balans yetarli emas. Kerak: ${price.toLocaleString('ru-RU')} so'm, balansingizda: ${(user ? user.balance : 0).toLocaleString('ru-RU')} so'm.`);
+        }
+        if (price > 0) db.adjustUserBalance(ctx.from.id, -price);
+
+        const srcDocx = srcJob.file_path && srcJob.file_path.replace(/\.pdf$/i, '.docx');
+        const srcToAttach = (srcDocx && fs.existsSync(srcDocx)) ? srcDocx : srcJob.file_path;
+        const attIds = [];
+        if (srcToAttach && fs.existsSync(srcToAttach)) {
+          attIds.push(db.addAttachment(ctx.from.id, path.basename(srcToAttach), srcToAttach));
+        }
+        // Include any recent images the user just sent
+        const recent = db.getRecentAttachments(ctx.from.id, 10).filter(a => /\.(jpe?g|png|webp)$/i.test(a.name));
+        recent.forEach(a => attIds.push(a.id));
+
+        const planId = db.addPlan(ctx.from.id, {
+          kind: 'tahrirlash',
+          title: 'Tahrirlangan fayl',
+          details: text,
+          edit_count: editCount,
+          expand_pages: expandPages,
+          attachments: attIds,
+        });
+        db.setPlanStatus(planId, 'started');
+        const { enqueueJob } = require('./jobs');
+        enqueueJob(ctx.from.id, planId, 'tahrirlash', 'ordinary', price, false);
+        return ctx.reply(`✏️ Tahrirlash boshlandi! (${isAdmin ? 'bepul' : price.toLocaleString('ru-RU') + " so'm"}). Tayyor bo‘lishi bilan yuboraman.`);
+      }
+    }
+
     if (awaitingAmount.has(ctx.from.id)) {
       const err = pay.customError(ctx.message.text);
       if (err) return ctx.reply(err, { parse_mode: 'HTML' });
@@ -411,6 +554,7 @@ const BTN = {
 };
 const isAdmin = ctx => !!ctx.from && ctx.from.id === parseInt(process.env.ADMIN_ID || '0', 10);
 const awaitingAmount = new Set(); // users who tapped "Boshqa summa" and now type an amount
+const pendingEditJob = new Map(); // userId -> jobId waiting for edit/expand instructions in Telegram chat
 
 function menuKb(admin = false) {
   const kb = new Keyboard()

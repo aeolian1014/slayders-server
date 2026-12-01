@@ -197,7 +197,7 @@ async function chat(userId, userText, attachments = [], service = "") {
   while (history.length && history.reduce((n, m) => n + m.text.length, 0) > 18000) history = history.slice(1);
 
   const blocks = await attachmentBlocks(attachments);
-  const SERVICE_LABELS = { prezentatsiya: 'Prezentatsiya', referat: 'Referat', mustaqil_ish: 'Mustaqil ish', test: 'Test', krossvord: 'Krossvord', esse: 'Esse', swot: 'SWOT tahlil', t_chizma: 'T-chizma' };
+  const SERVICE_LABELS = { prezentatsiya: 'Prezentatsiya', referat: 'Referat', mustaqil_ish: 'Mustaqil ish', test: 'Test', krossvord: 'Krossvord', esse: 'Esse', swot: 'SWOT tahlil', t_chizma: 'T-chizma', tahrirlash: 'Tahrirlash' };
   const hint = SERVICE_LABELS[service] ? '(Talaba «' + SERVICE_LABELS[service] + '» xizmatini tanladi.)' : ''; // goes to the model only, never into the saved history
   const make = () => buildPrompt(systemPrompt, history, [hint, userText, ...blocks.map(blockStr)].filter(Boolean).join('\n\n'));
   let prompt = make();
@@ -282,7 +282,7 @@ async function chat(userId, userText, attachments = [], service = "") {
     const hasSkipKeywords = /(?:kerak\s*emas|kerakmas|shart\s*emas|shartmas|kerak\s*mas|o['`‘]zing\s*(?:tuz|tanla|yoz|qil)|farqi\s*yo['`‘]q|farq\s*yo['`‘]q|o['`‘]tkazib\s*yubor)/i.test(userText);
     const userSuppliedDetails = hasPersonalDetails || hasSkipKeywords;
 
-    if (!lastMsgWasQuestionnaire && !userSuppliedDetails) {
+    if (!lastMsgWasQuestionnaire && !userSuppliedDetails && requestedKind !== 'tahrirlash' && plan.kind !== 'tahrirlash') {
       // The AI jumped the gun! Suppress the plan and present the proper questionnaire.
       const topicName = plan.title || plan.topic || userText.slice(0, 60);
       const hasAttachments = attachments && attachments.length > 0;
@@ -351,7 +351,7 @@ function matchKindInText(t) {
 }
 
 function detectRequestedKind(userText, history, service, userId) {
-  const valid = ['prezentatsiya', 'referat', 'mustaqil_ish', 'test', 'krossvord', 'esse', 'swot', 't_chizma'];
+  const valid = ['prezentatsiya', 'referat', 'mustaqil_ish', 'test', 'krossvord', 'esse', 'swot', 't_chizma', 'tahrirlash'];
   if (service && valid.includes(service)) {
     if (userId != null) activeServiceByUser.set(userId, service);
     return service;

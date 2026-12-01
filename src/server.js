@@ -371,7 +371,19 @@ app.post('/api/plan/:id/start', (req, res) => {
   let price = 0, slides = 0;
   let usedRefCredit = false;
   const ladder = ladderFor(plan.json.kind, tier);
-  if (ladder) {
+  if (plan.json.kind === 'tahrirlash') {
+    const isAdmin = require('./admins').isAdmin(req.userId);
+    const { editPrice } = require('./pricing');
+    price = isAdmin ? 0 : editPrice(plan.json.edit_count, plan.json.expand_pages);
+    const user = db.getUser(req.userId);
+    if (!user || user.balance < price) {
+      return res.status(402).json({
+        error: `Balans yetarli emas. Kerak: ${price.toLocaleString('ru-RU')} so'm, balansingizda: ${(user ? user.balance : 0).toLocaleString('ru-RU')} so'm.`,
+        need: price, balance: user ? user.balance : 0,
+      });
+    }
+    if (price > 0) db.adjustUserBalance(req.userId, -price);
+  } else if (ladder) {
     const kind = plan.json.kind;
     const asked = parseInt(req.body?.size, 10);
     slides = ladder.sizes[asked] ? asked : nearestSize(kind, tier, plan.json.size);
@@ -448,8 +460,8 @@ app.post('/api/jobs/:id/send', async (req, res) => {
   const b = require('./bot').getBot();
   if (!b) return res.status(503).json({ error: 'Bot ishlamayapti' });
   try {
-    const { InputFile } = require('grammy');
-    await b.api.sendDocument(req.userId, new InputFile(job.file_path));
+    const { deliverFile } = require('./jobs');
+    await deliverFile(req.userId, job.file_path, jobTitle(job), job.id, job.kind);
     res.json({ ok: true });
   } catch (err) {
     log('[send] failed:', err.message);

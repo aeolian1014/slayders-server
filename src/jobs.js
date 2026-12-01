@@ -152,6 +152,22 @@ async function runJob(jobId) {
     }
   }
 
+  // Targeted edit / expand service (never falls back to full rebuild)
+  if (plan.json.kind === 'tahrirlash') {
+    try {
+      const file = await require('./fast/edit-doc').build(plan.json, jobDir, jobId);
+      updateJob(jobId, { status: 'done', file_path: file, finished_at: new Date().toISOString() });
+      console.log(`[jobs] Job ${jobId} done (edit): ${file}`);
+      await deliverFile(job.user_id, file, plan.json.title || 'Tahrirlangan fayl', jobId, plan.json.kind);
+      return;
+    } catch (e) {
+      console.error(`[jobs] Job ${jobId}: edit failed:`, e.message);
+      await failJob(jobId, e.message);
+      await notifyUserFailed(job.user_id, plan.json.title || 'Fayl', e.message);
+      return;
+    }
+  }
+
   // Fast pipelines: AI writes only the content (JSON / plain text), our own code renders the file. The agent path below is the fallback.
   const fast = require('./fast');
   const isDeck = plan.json.kind === 'prezentatsiya';
@@ -182,7 +198,7 @@ async function runJob(jobId) {
         : await fast.makeFastDocument(plan.json, jobDir, jobId, attachText);
       updateJob(jobId, { status: 'done', file_path: file, finished_at: new Date().toISOString() });
       console.log(`[jobs] Job ${jobId} done (fast): ${file}`);
-      await deliverFile(job.user_id, file, plan.json.title || 'Fayl');
+      await deliverFile(job.user_id, file, plan.json.title || 'Fayl', jobId, plan.json.kind);
       return;
     } catch (e) {
       console.error(`[jobs] Job ${jobId}: fast pipeline failed, using the agent path:`, e.message);
@@ -228,7 +244,7 @@ async function runJob(jobId) {
 
   updateJob(jobId, { status: 'done', file_path: filePath, finished_at: new Date().toISOString() });
   console.log(`[jobs] Job ${jobId} done: ${filePath}`);
-  await deliverFile(job.user_id, filePath, plan.json.title || 'Fayl');
+  await deliverFile(job.user_id, filePath, plan.json.title || 'Fayl', jobId, plan.json.kind);
 }
 
 /**
@@ -278,10 +294,25 @@ function findOutputFile(dir) {
   return supported.length > 0 ? supported[0].fullPath : null;
 }
 
+function buildActionKeyboard(jobId, kind) {
+  if (!jobId) return undefined;
+  const { InlineKeyboard } = require('grammy');
+  const kb = new InlineKeyboard();
+  if (kind === 'referat' || kind === 'mustaqil_ish') {
+    kb.text('📊 Slaydga o‘tkazish', `conv:${jobId}:prezentatsiya`).row();
+  } else if (kind === 'prezentatsiya') {
+    kb.text('📄 Referatga o‘tkazish', `conv:${jobId}:referat`)
+      .text('📘 Mustaqil ishga o‘tkazish', `conv:${jobId}:mustaqil_ish`).row();
+  }
+  const editLabel = kind === 'prezentatsiya' ? '✏️ Tahrirlash' : '✏️ Tahrirlash / Kengaytirish';
+  kb.text(editLabel, `editjob:${jobId}`);
+  return kb;
+}
+
 /**
  * Send the file to the user via Telegram bot.
  */
-async function deliverFile(userId, filePath, title) {
+async function deliverFile(userId, filePath, title, jobId = '', kind = '') {
   if (!_bot) {
     console.warn('[jobs] Bot not set, cannot deliver file');
     return;
@@ -292,6 +323,7 @@ async function deliverFile(userId, filePath, title) {
     const base = path.basename(filePath, path.extname(filePath));
     const pdfPath = path.join(dir, base + '.pdf');
     const docxPath = path.join(dir, base + '.docx');
+    const kb = buildActionKeyboard(jobId, kind);
 
     if (fs.existsSync(pdfPath) && fs.existsSync(docxPath)) {
       // Send PDF first
@@ -299,16 +331,18 @@ async function deliverFile(userId, filePath, title) {
         caption: `📄 <b>${title}</b> (PDF formati)`,
         parse_mode: 'HTML',
       });
-      // Also send Word document for editing
+      // Also send Word document for editing, with action buttons below
       await _bot.api.sendDocument(userId, new InputFile(docxPath), {
         caption: `📝 <b>${title}</b> (Tahrirlash uchun Word formati)`,
         parse_mode: 'HTML',
+        ...(kb ? { reply_markup: kb } : {}),
       });
       console.log(`[jobs] Delivered PDF and Word files to user ${userId}`);
     } else {
       await _bot.api.sendDocument(userId, new InputFile(filePath), {
         caption: `✨ <b>${title}</b> tayyor bo‘ldi!`,
         parse_mode: 'HTML',
+        ...(kb ? { reply_markup: kb } : {}),
       });
       console.log(`[jobs] Delivered file to user ${userId}`);
     }

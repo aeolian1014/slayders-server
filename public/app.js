@@ -65,6 +65,7 @@ const KIND_LABELS = {
   esse:          'Esse',
   swot:          'SWOT tahlil',
   t_chizma:      'T-chizma',
+  tahrirlash:    'Faylni tahrirlash',
   boshqa:        'Boshqa',
 };
 
@@ -78,6 +79,7 @@ const KIND_ICON = {
   esse:          'pen-line',
   swot:          'target',
   t_chizma:      'columns-2',
+  tahrirlash:    'pen-line',
   boshqa:        'file-blank',
 };
 
@@ -170,6 +172,13 @@ const SERVICES = [
     label: 'T-chizma',
     desc:  "Taqqoslash jadvali",
     iconKey: 'columns-2',
+  },
+  {
+    key:  'tahrirlash',
+    ex:   0,
+    label: 'Faylni tahrirlash',
+    desc:  "Word/PDF/Slayd tahrir va kengaytirish",
+    iconKey: 'pen-line',
   },
 ];
 
@@ -1160,12 +1169,14 @@ function buildServiceGrid() {
         <span class="service-card-label">${esc(svc.label)}</span>
         <span class="service-card-desc">${esc(svc.desc)}</span>
       </div>
-      <span class="service-card-ex" role="button" tabindex="0" aria-label="${esc(svc.label)} namunasini ko'rish">${icon('eye', 16)} Namuna</span>
+      ${svc.ex ? `<span class="service-card-ex" role="button" tabindex="0" aria-label="${esc(svc.label)} namunasini ko'rish">${icon('eye', 16)} Namuna</span>` : ''}
       <span class="service-card-arrow">${icon('arrow-right', 16)}</span>
     `;
     const exBtn = btn.querySelector('.service-card-ex');
-    exBtn.addEventListener('click', e => { e.stopPropagation(); haptic('light'); showExamples(svc); });
-    exBtn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); showExamples(svc); } });
+    if (exBtn) {
+      exBtn.addEventListener('click', e => { e.stopPropagation(); haptic('light'); showExamples(svc); });
+      exBtn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); showExamples(svc); } });
+    }
     btn.addEventListener('click', () => {
       haptic('medium');
       switchTab('chat');
@@ -1175,7 +1186,10 @@ function buildServiceGrid() {
       // Small delay so the tab animation completes
       setTimeout(() => {
         $msgs.querySelector('.empty-state')?.remove();
-        $msgs.appendChild(renderBubble('assistant', `${svc.label} tayyorlaymiz. Qaysi mavzuda bo‘lsin? Mavzuni yozing:`, new Date().toISOString()));
+        const greet = svc.key === 'tahrirlash'
+          ? "Tayyor Word (.docx), PDF (.pdf) yoki Slayd (.pptx) faylingizni biriktiring va qaysi joyini o‘zgartirish (yoki Word/PDF ni necha bet kengaytirish) kerakligini yozing:"
+          : `${svc.label} tayyorlaymiz. Qaysi mavzuda bo‘lsin? Mavzuni yozing:`;
+        $msgs.appendChild(renderBubble('assistant', greet, new Date().toISOString()));
         scrollToBottom();
         $input.focus();
       }, 120);
@@ -1284,8 +1298,17 @@ function renderPlanCard(plan, disabled = false) {
 
   const startBtn = document.createElement('button');
   startBtn.className = 'btn btn-primary';
-  const startFree = !!state.me?.isAdmin || isFreeKind;
-  startBtn.innerHTML = icon('arrow-right', 16) + (startFree ? ' Boshlash (1-marta bepul)' : ' Boshlash');
+  let startLabel;
+  if (json.kind === 'tahrirlash') {
+    const mods = Number(json.edit_count) || 0;
+    const exp = Number(json.expand_pages) || 0;
+    const cost = (mods > 0 ? (mods > 3 ? 2000 : 1000) : 0) + exp * 500 || 1000;
+    startLabel = state.me?.isAdmin ? ' Boshlash (bepul admin)' : ` Boshlash (${som(cost)} so'm)`;
+  } else {
+    const startFree = !!state.me?.isAdmin || isFreeKind;
+    startLabel = startFree ? ' Boshlash (1-marta bepul)' : ' Boshlash';
+  }
+  startBtn.innerHTML = icon('arrow-right', 16) + startLabel;
   startBtn.disabled = disabled;
   startBtn.addEventListener('click', () => {
     haptic('medium');

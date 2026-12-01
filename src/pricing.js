@@ -48,4 +48,15 @@ function sizeText(kind, tier, size) {
   return l && l.unit ? `${size} ${l.unit}` : '';
 }
 
-module.exports = { LADDERS, ladderFor, nearestSize, priceFor, sizeText, sizeNumber };
+/** Pricing for file edit & expand service:
+ *  - Modifications: <= 3 small edits = 1 000 so'm, > 3 small edits = 2 000 so'm
+ *  - Expand (Word/PDF only): 500 so'm per added page */
+function editPrice(editCount = 0, expandPages = 0) {
+  const mods = Math.max(0, parseInt(editCount, 10) || 0);
+  const exp = Math.max(0, parseInt(expandPages, 10) || 0);
+  const modCost = mods > 0 ? (mods > 3 ? 2000 : 1000) : 0;
+  const expCost = exp * 500;
+  return modCost + expCost || 1000;
+}
+
+module.exports = { LADDERS, ladderFor, nearestSize, priceFor, sizeText, sizeNumber, editPrice };
