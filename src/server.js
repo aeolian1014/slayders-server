@@ -94,6 +94,18 @@ app.use(express.json({ limit: '1mb' }));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 app.use(express.static(PUBLIC_DIR));
 
+// Public health check for uptime keep-alive pingers
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, ts: Date.now() });
+});
+
+// Telegram webhook receiver (wakes Render automatically on any incoming Telegram message)
+let _webhookHandler = null;
+app.post('/telegram-webhook', (req, res, next) => {
+  if (!_webhookHandler) return res.sendStatus(503);
+  return _webhookHandler(req, res, next);
+});
+
 // ── 5. Auth middleware ───────────────────────────────────────────────────────
 const { verifyInitData } = require('./telegram-auth');
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -578,13 +590,32 @@ if (!BOT_TOKEN) {
         log('Could not set chat menu button:', err.message);
       }
 
-      // Start long polling with drop_pending_updates and error handling
-      bot.start({
-        drop_pending_updates: true,
-        onStart: () => log('Bot long polling started'),
-      }).catch(err => {
-        log('Bot long polling stopped:', err.message);
-      });
+      const useWebhook = Boolean(tunnelUrl && tunnelUrl.startsWith('https://') && (process.env.RENDER || process.env.RENDER_EXTERNAL_URL || process.env.CLOUD_URL));
+      if (useWebhook) {
+        try {
+          const { webhookCallback } = require('grammy');
+          _webhookHandler = webhookCallback(bot, 'express');
+          const hookUrl = tunnelUrl.replace(/\/$/, '') + '/telegram-webhook';
+          await bot.api.setWebhook(hookUrl, { drop_pending_updates: false });
+          log('Telegram webhook active:', hookUrl);
+        } catch (err) {
+          log('Webhook setup failed, falling back to polling:', err.message);
+          _webhookHandler = null;
+          bot.start({
+            drop_pending_updates: true,
+            onStart: () => log('Bot long polling started'),
+          }).catch(e => log('Bot long polling stopped:', e.message));
+        }
+      } else {
+        // Local dev / quick tunnel: use long polling
+        try { await bot.api.deleteWebhook({ drop_pending_updates: false }); } catch {}
+        bot.start({
+          drop_pending_updates: true,
+          onStart: () => log('Bot long polling started'),
+        }).catch(err => {
+          log('Bot long polling stopped:', err.message);
+        });
+      }
 
     } catch (err) {
       log('Tunnel/bot error:', err.message);
