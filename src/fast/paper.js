@@ -1,7 +1,9 @@
 'use strict';
 // src/fast/paper.js — referat / mustaqil_ish: outline call, then all sections in parallel, own docx renderer with a real TOC field.
 
-const { Paragraph, Bookmark, TextRun } = require('docx');
+const fs = require('node:fs');
+const path = require('node:path');
+const { Paragraph, Bookmark, TextRun, ImageRun } = require('docx');
 const JSZip = require('jszip');
 const D = require('./docx-common');
 const { ask, orderBlock, field, LANG, parseMarked, parseBlocks, blocksWords, words, parseJson, uz, normalizeUniversity } = require('./llm');
@@ -197,12 +199,46 @@ async function injectToc(buf, entries) {
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
+async function collectPaperImages(plan, jobDir) {
+  const imgs = [];
+  const inDir = path.join(jobDir, 'inputs');
+  if (fs.existsSync(inDir)) {
+    for (const f of fs.readdirSync(inDir)) {
+      if (/\.(jpe?g|png|webp|bmp)$/i.test(f)) imgs.push(path.join(inDir, f));
+    }
+  }
+  const wantsTopicImgs = /\b(?:rasm|rasmlar|surat|foto|image|ilova)\b/i.test(`${plan.details || ''} ${plan.style || ''} ${plan.topic || ''}`) || !!plan.add_images;
+  if (wantsTopicImgs && imgs.length < 2) {
+    try {
+      const { writeImagePrompts, makePictures } = require('./pictures');
+      const list = await writeImagePrompts(plan, jobDir);
+      if (list && list.length) {
+        const picMap = await makePictures(list.slice(0, 3), jobDir, Date.now() + 60000);
+        Object.values(picMap || {}).forEach(p => { if (p && fs.existsSync(p) && imgs.length < 3) imgs.push(p); });
+      }
+    } catch (e) { console.warn('[fast] paper topic images failed:', e.message); }
+  }
+  const sharp = require('sharp');
+  const prepared = [];
+  for (const imgPath of imgs) {
+    try {
+      const buf = await sharp(imgPath).rotate().resize({ width: 900, withoutEnlargement: true }).png().toBuffer();
+      const meta = await sharp(buf).metadata();
+      const w = 420;
+      const h = Math.max(120, Math.min(340, Math.round(w * (meta.height || 300) / (meta.width || 400))));
+      prepared.push({ data: buf, width: w, height: h });
+    } catch (e) { console.warn('[fast] paper image skip:', imgPath, e.message); }
+  }
+  return prepared;
+}
+
 async function build(plan, jobDir, attachText, kind) {
   const t0 = Date.now(), sec = () => Math.round((Date.now() - t0) / 1000);
   const isRef = kind === 'referat';
   const pages = pagesFromSize(plan, isRef ? 25 : 20);
   const W = Math.round((pages - FIXED_PAGES) * WORDS_PER_PAGE * 1.1); // models write ~15% less than asked
 
+  const imgsP = collectPaperImages(plan, jobDir).catch(() => []);
   const refsP = writeRefs(plan, null, attachText, jobDir).catch(e => { console.warn('[fast] refs failed:', e.message); return null; });
   const ol = await ask(outlinePrompt(plan, attachText, kind), { jobDir, tag: 'outline', timeoutSec: 60, hedgeS: 30, maxLaunch: 3, accept: t => ({ value: parseOutline(t), complete: true }) });
   const tOutline = sec();
@@ -210,6 +246,7 @@ async function build(plan, jobDir, attachText, kind) {
   const byId = await writeSections(plan, ol, attachText, items, jobDir, kind);
   let refs = await refsP;
   if (!refs) refs = await writeRefs(plan, ol, attachText, jobDir);
+  const paperImgs = await imgsP;
   const tSections = sec();
 
   // ---- struct (for headings, contents, estimate)
@@ -254,11 +291,25 @@ async function build(plan, jobDir, attachText, kind) {
   const tocOf = key => toc.find(e => e.key === key);
   const h1 = (text, key) => new Paragraph({ style: 'Heading1', pageBreakBefore: true, children: [bm(tocOf(key), text)] });
   const h2 = (text, key) => new Paragraph({ style: 'Heading2', children: [bm(tocOf(key), text)] });
+  const imgSlots = ['1.2', '2.1', '3.1', '1.3', '2.3', '3.2'];
+  let imgIdx = 0;
   for (const s of struct) {
     if (s.h1) ch.push(h1(s.h1, s.key));
     else ch.push(h2(s.h2, s.key));
     if (s.key === 'R') refs.forEach(r => ch.push(D.P(r, { ...BODY, numbering: { reference: 'num', level: 0, instance: 999 } })));
-    else ch.push(...blockParas(s.blocks || [], numInst));
+    else {
+      ch.push(...blockParas(s.blocks || [], numInst));
+      if (imgIdx < paperImgs.length && imgSlots.includes(s.key)) {
+        const im = paperImgs[imgIdx++];
+        ch.push(new Paragraph({
+          alignment: D.AL.c,
+          spacing: { before: 160, after: 80 },
+          keepNext: true,
+          children: [new ImageRun({ data: im.data, transformation: { width: im.width, height: im.height }, type: 'png' })],
+        }));
+        ch.push(c(`${imgIdx}-rasm. ${s.h2.replace(/^\d+\.\d+\.\s*/, '')}`, { size: 24, italics: true, after: 180 }));
+      }
+    }
   }
 
   const hStyle = (id, name, level, o) => ({ id, name, basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: D.FONT, size: 28, bold: true, color: '000000' }, paragraph: { keepNext: true, keepLines: true, outlineLevel: level, ...o } });

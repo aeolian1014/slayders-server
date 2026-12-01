@@ -79,6 +79,7 @@ function parseParagraph(pXml) {
 
   const hasNum = /<w:numPr>/i.test(pPr);
   const runs = parseRuns(pXml);
+  const embedIds = [...pXml.matchAll(/<a:blip\b[^>]*r:embed="(rId\d+)"/gi)].map(m => m[1]);
 
   // Skip TOC instruction field noise if any
   if (/<w:instrText/i.test(pXml) && !runs.some(r => r.text.trim())) {
@@ -93,6 +94,7 @@ function parseParagraph(pXml) {
   return {
     type: 'p',
     runs,
+    embedIds,
     align,
     pageBreakBefore,
     isToc,
@@ -177,6 +179,15 @@ const fontFor = (bold, italic) => {
 async function convertDocxToPdfPureJs(docxPath, pdfPath) {
   const zip = await JSZip.loadAsync(fs.readFileSync(docxPath));
   const docXml = await zip.file('word/document.xml').async('string');
+  const relsXml = await zip.file('word/_rels/document.xml.rels')?.async('string') || '';
+  const relImages = {};
+  for (const m of relsXml.matchAll(/Id="(rId\d+)"[^>]*Target="([^"]+)"/gi)) {
+    const target = m[2].startsWith('/') ? m[2].slice(1) : 'word/' + m[2].replace(/^\.\//, '');
+    const file = zip.file(target);
+    if (file && /\.(png|jpe?g)$/i.test(target)) {
+      relImages[m[1]] = await file.async('nodebuffer');
+    }
+  }
   const blocks = parseBodyBlocks(docXml);
 
   await new Promise((resolve, reject) => {
@@ -200,6 +211,18 @@ async function convertDocxToPdfPureJs(docxPath, pdfPath) {
         firstPage = false;
 
         const textStr = blk.runs.map(r => r.text).join('');
+        if (blk.embedIds && blk.embedIds.length) {
+          for (const rid of blk.embedIds) {
+            const imgBuf = relImages[rid];
+            if (!imgBuf) continue;
+            if (doc.y + 220 > PAGE_H - MB) doc.addPage();
+            try {
+              doc.image(imgBuf, ML + (CW - 320) / 2, doc.y + 6, { fit: [320, 220], align: 'center' });
+              doc.y += 228;
+            } catch { /* ignore unsupported image */ }
+          }
+          if (!textStr.trim()) continue;
+        }
         if (!textStr.trim()) {
           doc.moveDown(Math.max(0.4, blk.afterPt / 18));
           continue;
