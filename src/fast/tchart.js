@@ -23,16 +23,16 @@ JSON SHAPE: {"s":[{"h":"${PARTS[part][0][0]}. Section title","r":[{"pl":"","p":"
 
 function parse(text, part) {
   const j = parseJson(text);
-  const list = j && Array.isArray(j.s) ? j.s : salvageList(text, 's');
+  const list = Array.isArray(j) ? j : (j && Array.isArray(j.s) ? j.s : salvageList(text, 's'));
   const secs = list.map(x => ({
     h: uz(x && x.h).replace(/\s+/g, ' ').trim(),
     r: (x && Array.isArray(x.r) ? x.r : []).map(r => ({ pl: uz(r && r.pl).replace(/[:.]+$/, '').trim(), p: uz(r && r.p).trim(), sl: uz(r && r.sl).replace(/[:.]+$/, '').trim(), s: uz(r && r.s).trim() }))
       .filter(r => r.pl && r.p && r.sl && r.s),
-  })).filter(x => x.h && x.r.length >= 2);
+  })).filter(x => x.h && x.r.length >= 1);
   if (!secs.length) throw new Error('t-chart: no sections');
   // keep the Roman numeral the part was asked to use
   secs.forEach((s, i) => { const n = PARTS[part][i] && PARTS[part][i][0]; if (n) s.h = n + '. ' + s.h.replace(/^[IVX]+[.)]\s*/, ''); });
-  return { value: secs, complete: secs.length >= 2 && secs.every(s => s.r.length >= 3) };
+  return { value: secs, complete: secs.length >= 2 && secs.every(s => s.r.length >= 2) };
 }
 
 async function build(plan, jobDir, attachText) {
