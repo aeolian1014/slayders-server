@@ -316,12 +316,29 @@ function createBot(token) {
     await ctx.editMessageCaption({ caption: (ctx.callbackQuery.message.caption || '') + note }).catch(() => {});
   });
 
+  async function downloadTelegramDoc(ctx, doc) {
+    if (!doc || !doc.file_id) return null;
+    const f = await ctx.api.getFile(doc.file_id);
+    const url = `https://api.telegram.org/file/bot${token}/${f.file_path}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    const origName = path.basename(doc.file_name || path.basename(f.file_path) || 'file.docx');
+    const dir = path.join(__dirname, '..', 'data', 'uploads', String(ctx.from.id));
+    fs.mkdirSync(dir, { recursive: true });
+    const filePath = path.join(dir, Date.now() + '-' + origName);
+    fs.writeFileSync(filePath, buf);
+    const attId = db.addAttachment(ctx.from.id, origName, filePath);
+    return { attId, filePath, title: origName.replace(/\.[^.]+$/, '').replace(/_/g, ' ') };
+  }
+
   // Convert between file types: Referat/Mustaqil ish <-> Prezentatsiya (full price, built from scratch using source content)
   bot.callbackQuery(/^conv:([a-f0-9]+):([a-z_]+)$/, async ctx => {
     const jobId = ctx.match[1];
     const targetKind = ctx.match[2];
     const job = db.getJob(jobId);
-    if (!job || job.user_id !== ctx.from.id || job.status !== 'done') {
+    const msgDoc = ctx.callbackQuery?.message?.document;
+    if ((!job || job.user_id !== ctx.from.id || job.status !== 'done') && !msgDoc) {
       return ctx.answerCallbackQuery({ text: 'Fayl topilmadi.', show_alert: true });
     }
     const { ladderFor } = require('./pricing');
@@ -340,7 +357,11 @@ function createBot(token) {
     await ctx.answerCallbackQuery();
     await ctx.reply(
       `🔄 <b>${LABELS[targetKind] || targetKind}</b> ga o‘tkazish uchun hajmni tanlang:\n<i>(Eslatma: ma’lumotlar 0 dan qayta ishlanadi, oddiy buyurtma narxida hisoblanadi)</i>`,
-      { parse_mode: 'HTML', reply_markup: kb }
+      {
+        parse_mode: 'HTML',
+        reply_markup: kb,
+        ...(ctx.callbackQuery?.message?.message_id ? { reply_to_message_id: ctx.callbackQuery.message.message_id } : {}),
+      }
     );
   });
 
@@ -348,10 +369,12 @@ function createBot(token) {
     const [, jobId, targetKind, szStr] = ctx.match;
     const size = parseInt(szStr, 10);
     const srcJob = db.getJob(jobId);
-    if (!srcJob || srcJob.user_id !== ctx.from.id || srcJob.status !== 'done') {
+    const replyDoc = ctx.callbackQuery?.message?.reply_to_message?.document;
+    const validDbJob = srcJob && srcJob.user_id === ctx.from.id && srcJob.status === 'done';
+    if (!validDbJob && !replyDoc) {
       return ctx.answerCallbackQuery({ text: 'Asl fayl topilmadi.', show_alert: true });
     }
-    const srcPlan = db.getPlanById(srcJob.plan_id);
+    const srcPlan = validDbJob ? db.getPlanById(srcJob.plan_id) : null;
     const { priceFor, sizeText } = require('./pricing');
     const isAdmin = require('./admins').isAdmin(ctx.from.id);
     const isFreeKind = !db.hasUsedFreeForKind(ctx.from.id, targetKind);
@@ -372,16 +395,22 @@ function createBot(token) {
     if (price > 0) db.adjustUserBalance(ctx.from.id, -price);
     else if (usedRefCredit) db.useReferralCredit(ctx.from.id);
 
-    // Attach the source file (docx or pptx) so the new job uses all its exact content
+    // Attach the source file (from local disk, or fallback to Telegram file_id if server restarted)
     const attIds = [];
-    const srcDocx = srcJob.file_path && srcJob.file_path.replace(/\.pdf$/i, '.docx');
-    const srcToAttach = (srcDocx && fs.existsSync(srcDocx)) ? srcDocx : srcJob.file_path;
+    let fallbackTitle = 'Fayl';
+    const srcDocx = validDbJob && srcJob.file_path && srcJob.file_path.replace(/\.pdf$/i, '.docx');
+    const srcToAttach = (srcDocx && fs.existsSync(srcDocx)) ? srcDocx : (validDbJob && srcJob.file_path);
     if (srcToAttach && fs.existsSync(srcToAttach)) {
       const attId = db.addAttachment(ctx.from.id, path.basename(srcToAttach), srcToAttach);
       attIds.push(attId);
+    } else if (replyDoc) {
+      try {
+        const dl = await downloadTelegramDoc(ctx, replyDoc);
+        if (dl) { attIds.push(dl.attId); fallbackTitle = dl.title; }
+      } catch (e) { console.error('[bot] convgo telegram fallback failed:', e.message); }
     }
 
-    const baseJson = srcPlan ? srcPlan.json : {};
+    const baseJson = srcPlan ? srcPlan.json : { title: fallbackTitle, topic: fallbackTitle };
     const newPlanJson = {
       ...baseJson,
       kind: targetKind,
@@ -402,12 +431,13 @@ function createBot(token) {
   bot.callbackQuery(/^editjob:([a-f0-9]+)$/, async ctx => {
     const jobId = ctx.match[1];
     const job = db.getJob(jobId);
-    if (!job || job.user_id !== ctx.from.id || job.status !== 'done') {
+    const msgDoc = ctx.callbackQuery?.message?.document;
+    if ((!job || job.user_id !== ctx.from.id || job.status !== 'done') && !msgDoc) {
       return ctx.answerCallbackQuery({ text: 'Fayl topilmadi.', show_alert: true });
     }
-    pendingEditJob.set(ctx.from.id, jobId);
+    pendingEditJob.set(ctx.from.id, { jobId, doc: msgDoc || null });
     await ctx.answerCallbackQuery();
-    const isSlides = job.kind === 'prezentatsiya';
+    const isSlides = (job && job.kind === 'prezentatsiya') || (msgDoc && /\.pptx$/i.test(msgDoc.file_name || ''));
     const expandNote = isSlides ? '' : '\n• Har bir qo‘shilgan bet (kengaytirish): <b>500 so‘m</b> (masalan: «3 bet qo‘sh»)';
     await ctx.reply(
       `✏️ <b>Tahrirlash rejimi yoqildi!</b>\n\nFaqat o‘zgartirilishi kerak bo‘lgan joyni yozing (masalan: «Rejani quyidagiga almashtir: ...», «2-rasmni o‘chir», «Muallifni Aliyev Vali qil»${isSlides ? '' : ', «3 bet kengaytir»'}).\n\n<i>Narxlar:</i>\n• 1–3 ta kichik o‘zgartirish: <b>1 000 so‘m</b>\n• 3 tadan ko‘p o‘zgartirish: <b>2 000 so‘m</b>${expandNote}`,
@@ -418,12 +448,15 @@ function createBot(token) {
   // Any non-command text -> own amount if asked for, else natural AI chat
   bot.on('message:text', async ctx => {
     if (pendingEditJob.has(ctx.from.id)) {
-      const srcJobId = pendingEditJob.get(ctx.from.id);
+      const editRef = pendingEditJob.get(ctx.from.id);
+      const srcJobId = typeof editRef === 'string' ? editRef : editRef.jobId;
+      const srcDoc = typeof editRef === 'object' ? editRef.doc : null;
       pendingEditJob.delete(ctx.from.id);
       const srcJob = db.getJob(srcJobId);
+      const validDbJob = srcJob && srcJob.user_id === ctx.from.id && srcJob.status === 'done';
       const text = String(ctx.message.text || '').trim();
-      if (srcJob && srcJob.status === 'done' && text) {
-        const isSlides = srcJob.kind === 'prezentatsiya';
+      if ((validDbJob || srcDoc) && text) {
+        const isSlides = (srcJob && srcJob.kind === 'prezentatsiya') || (srcDoc && /\.pptx$/i.test(srcDoc.file_name || ''));
         const expM = !isSlides && /(\d+)\s*(?:bet|sahifa|varaq)/i.exec(text);
         const expandPages = expM ? Math.min(20, Math.max(1, parseInt(expM[1], 10))) : 0;
         const editCount = expandPages > 0 && !/(?:almashtir|o['‘]zgartir|o['‘]chir|qil|tuzat|yoz)/i.test(text) ? 0 : (text.split(/[,;\n]+/).length > 3 ? 4 : 1);
@@ -436,11 +469,16 @@ function createBot(token) {
         }
         if (price > 0) db.adjustUserBalance(ctx.from.id, -price);
 
-        const srcDocx = srcJob.file_path && srcJob.file_path.replace(/\.pdf$/i, '.docx');
-        const srcToAttach = (srcDocx && fs.existsSync(srcDocx)) ? srcDocx : srcJob.file_path;
+        const srcDocx = validDbJob && srcJob.file_path && srcJob.file_path.replace(/\.pdf$/i, '.docx');
+        const srcToAttach = (srcDocx && fs.existsSync(srcDocx)) ? srcDocx : (validDbJob && srcJob.file_path);
         const attIds = [];
         if (srcToAttach && fs.existsSync(srcToAttach)) {
           attIds.push(db.addAttachment(ctx.from.id, path.basename(srcToAttach), srcToAttach));
+        } else if (srcDoc) {
+          try {
+            const dl = await downloadTelegramDoc(ctx, srcDoc);
+            if (dl) attIds.push(dl.attId);
+          } catch (e) { console.error('[bot] editjob telegram fallback failed:', e.message); }
         }
         // Include any recent images the user just sent
         const recent = db.getRecentAttachments(ctx.from.id, 10).filter(a => /\.(jpe?g|png|webp)$/i.test(a.name));

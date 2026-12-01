@@ -317,10 +317,10 @@ async function build(plan, jobDir, attachText, kind) {
   if (!inst && skip && !faculty) ch.push(c('', { after: 1500 }));
   ch.push(c(isRef ? UI.ref : UI.mt, { bold: true, size: 120, after: 1200 }));
   if (plan.subject) ch.push(c(`${UI.subj} ${uz(field(plan.subject, 120))}`, { after: 140 }));
-  ch.push(new Paragraph({ alignment: D.AL.c, spacing: { after: 2200, line: 360 }, children: [...D.runs(`${UI.topic} `, { size: 28, bold: true }), ...D.runs(`«${mavzu}»`, { size: 28, bold: true })] }));
+  ch.push(new Paragraph({ alignment: D.AL.c, spacing: { after: 2350, line: 360 }, children: [...D.runs(`${UI.topic} `, { size: 28, bold: true }), ...D.runs(`«${mavzu}»`, { size: 28, bold: true })] }));
   for (const [l, v] of [[UI.author, author], [UI.group, group], [UI.teacher, teacher]])
     if (v || !skip) ch.push(D.P(null, { left: 4800, after: 140, pre: D.runs(l + ' ', { size: 28, bold: true }), children: D.runs(v || '____________________', { size: 28 }) }));
-  ch.push(c(`${ol.city || UI.city} — ${year}`, { bold: true, before: 2400 }));
+  ch.push(c(`${ol.city || UI.city} — ${year}`, { bold: true, before: 2500 }));
 
   ch.push(c(isRef ? UI.tocRef : UI.tocMt, { bold: true, pageBreakBefore: true, after: 240 }));
   ch.push(D.P('@@TOC@@', { size: 28 }));
