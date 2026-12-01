@@ -429,4 +429,4 @@ function recoverJobs() {
   if (rows.length) { console.log('[jobs] resuming ' + rows.length + ' interrupted job(s)'); processNext(); processPremium(); }
 }
 
-module.exports = { cancelJob, refundJob, failJob, recoverJobs, enqueueJob, premiumBusy, getQueuePosition, getQueueLength, setBot };
+module.exports = { cancelJob, refundJob, failJob, recoverJobs, enqueueJob, premiumBusy, getQueuePosition, getQueueLength, setBot, deliverFile };
