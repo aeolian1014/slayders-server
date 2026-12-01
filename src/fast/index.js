@@ -119,13 +119,25 @@ const PDF_PS1 = path.join(__dirname, '..', '..', 'kit', 'docx2pdf.ps1');
 
 async function convertDocxToPdf(docxPath) {
   const pdfPath = docxPath.replace(/\.docx$/i, '.pdf');
-  try {
-    await execFileAsync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PDF_PS1, '-InputPath', docxPath, '-OutputPath', pdfPath], { timeout: 40000 });
-    if (fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 1000) {
-      return pdfPath;
+  if (process.platform === 'win32') {
+    try {
+      await execFileAsync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PDF_PS1, '-InputPath', docxPath, '-OutputPath', pdfPath], { timeout: 40000 });
+      if (fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 1000) return pdfPath;
+    } catch (err) {
+      console.warn('[fast] win32 docx2pdf failed, using pure-JS fallback:', err.message);
     }
+  } else {
+    try {
+      await execFileAsync('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', path.dirname(pdfPath), docxPath], { timeout: 40000 });
+      if (fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 1000) return pdfPath;
+    } catch { /* LibreOffice not installed on Render: fall through to pure-JS renderer */ }
+  }
+  try {
+    const { convertDocxToPdfPureJs } = require('./docx2pdf');
+    await convertDocxToPdfPureJs(docxPath, pdfPath);
+    if (fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 1000) return pdfPath;
   } catch (err) {
-    console.error('[fast] docx to pdf conversion failed:', err.message);
+    console.error('[fast] pure-JS docx2pdf failed:', err.message);
   }
   return null;
 }
