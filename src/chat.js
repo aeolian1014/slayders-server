@@ -288,12 +288,17 @@ async function chat(userId, userText, attachments = [], service = "") {
     // Force plan.kind to match what the user actually requested (never stick to prezentatsiya)
     if (requestedKind && plan.kind !== requestedKind) {
       plan.kind = requestedKind;
-      if (!plan.size || /slayd/i.test(plan.size) && requestedKind !== 'prezentatsiya') {
+      if (!plan.size || (/slayd/i.test(plan.size) && requestedKind !== 'prezentatsiya')) {
         plan.size = DEFAULT_SIZES[requestedKind] || '';
       }
       if (SERVICE_LABELS[requestedKind]) {
         reply = reply.replace(/(\*\*Ish turi:\*\*\s*)([^\n]+)/i, `$1${SERVICE_LABELS[requestedKind]}`);
       }
+    }
+    // Never allow prezentatsiya when size is in pages ("15 bet", "20 bet", etc.)
+    if (plan.kind === 'prezentatsiya' && /\bbet\b/i.test(String(plan.size || ''))) {
+      plan.kind = (requestedKind && ['referat', 'mustaqil_ish', 'esse'].includes(requestedKind)) ? requestedKind : 'referat';
+      reply = reply.replace(/(\*\*Ish turi:\*\*\s*)([^\n]+)/i, `$1${SERVICE_LABELS[plan.kind]}`);
     }
 
     // Check if the immediately preceding assistant message was the questionnaire
@@ -343,8 +348,9 @@ Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
     if (plan.details) {
       let items = extractPlanItems(plan.details);
       if (!userSuppliedReja && items.length > 0) {
-        const nonXulosa = items.filter(it => !/xulosa|yakun|tavsiya/i.test(it));
-        const xulosa = items.find(it => /xulosa|yakun|tavsiya/i.test(it)) || 'Xulosa';
+        const nonXulosa = items.filter(it => !/xulosa|yakun|tavsiya|conclusion|summary|заключен/i.test(it));
+        const defConcl = /ingliz|english/i.test(plan.language || '') ? 'Conclusion' : /rus|russian/i.test(plan.language || '') ? 'Заключение' : 'Xulosa';
+        const xulosa = items.find(it => /xulosa|yakun|tavsiya|conclusion|summary|заключен/i.test(it)) || defConcl;
         if (nonXulosa.length > 5) {
           const finalItems = [...nonXulosa.slice(0, 5), xulosa];
           plan.details = finalItems.map((it, i) => `${i + 1}. ${it}`).join(', ');
@@ -357,6 +363,10 @@ Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
         reply = reply.replace(/(Reja bandlari:?\s*\n)(?:[\s\S]*?)(\n\s*(?:Pastdagi|\n|$))/i, (m, p1, p2) => p1 + rejaListText + p2);
       }
     }
+  }
+
+  if (!plan && requestedKind && SERVICE_LABELS[requestedKind] && !matchKindInText(reply)) {
+    reply = reply.replace(/^Mavzu qabul qilindi:/i, `${SERVICE_LABELS[requestedKind]} uchun mavzu qabul qilindi:`);
   }
 
   addMessage(userId, 'assistant', reply);
@@ -391,7 +401,8 @@ function detectRequestedKind(userText, history, service, userId) {
   if (userId != null && activeServiceByUser.has(userId)) {
     return activeServiceByUser.get(userId);
   }
-  for (let i = history.length - 1; i >= Math.max(0, history.length - 6); i--) {
+  for (let i = history.length - 1; i >= Math.max(0, history.length - 3); i--) {
+    if (history[i].role === 'assistant' && /Rejangiz tayyor!/i.test(history[i].text)) break;
     const found = matchKindInText(history[i].text);
     if (found) return found;
   }
