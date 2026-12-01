@@ -254,6 +254,10 @@ async function chat(userId, userText, attachments = [], service = "") {
 
   // Hard safeguard: NEVER output a plan on the first turn without asking the questionnaire!
   if (plan) {
+    if (plan.institution) {
+      const { normalizeUniversity } = require('./fast/llm');
+      plan.institution = normalizeUniversity(plan.institution);
+    }
     // Force plan.kind to match what the user actually requested (never stick to prezentatsiya)
     if (requestedKind && plan.kind !== requestedKind) {
       plan.kind = requestedKind;

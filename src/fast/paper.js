@@ -4,7 +4,7 @@
 const { Paragraph, Bookmark, TextRun } = require('docx');
 const JSZip = require('jszip');
 const D = require('./docx-common');
-const { ask, orderBlock, field, LANG, parseMarked, parseBlocks, blocksWords, words, parseJson, uz } = require('./llm');
+const { ask, orderBlock, field, LANG, parseMarked, parseBlocks, blocksWords, words, parseJson, uz, normalizeUniversity } = require('./llm');
 
 const PARALLEL = 4;            // 4 grouped section calls: avoids bursting past Gemini API RPM limits while staying fast
 const TEXT_W = 11906 - D.cm(3) - D.cm(1.5);
@@ -227,7 +227,7 @@ async function build(plan, jobDir, attachText, kind) {
 
   // ---- document
   const year = new Date().getFullYear();
-  const author = uz(field(plan.author, 80)), group = uz(field(plan.group, 60)), inst = uz(field(plan.institution, 120));
+  const author = uz(field(plan.author, 80)), group = uz(field(plan.group, 60)), inst = uz(normalizeUniversity(field(plan.institution, 120)));
   const teacher = uz(field(plan.teacher, 80)), faculty = uz(field(plan.faculty, 100));
   const mavzu = uz(field(plan.topic || plan.title, 200)) || ol.title;
   const ch = [];
@@ -235,16 +235,16 @@ async function build(plan, jobDir, attachText, kind) {
   ch.push(c('O‘ZBEKISTON RESPUBLIKASI', { bold: true, size: 28 }));
   ch.push(c('OLIY TA’LIM, FAN VA INNOVATSIYALAR VAZIRLIGI', { bold: true, size: 28, after: 480 }));
   const skip = !!plan.no_personal; // student declined personal details: no blanks at all
-  if (inst || !skip) ch.push(c(inst ? inst.toUpperCase() : '__________________________________________', { bold: true, size: 28, after: (inst && !faculty) ? 2400 : 120 }));
-  if (!inst && !skip) ch.push(c('(oliy ta’lim muassasasi nomi)', { size: 20, italics: true, after: faculty ? 120 : 2400 }));
-  if (faculty) ch.push(c(faculty.toUpperCase(), { bold: true, size: 26, after: 2400 }));
-  if (!inst && skip && !faculty) ch.push(c('', { after: 1900 })); // keep the title page layout without the blank line
-  ch.push(c(isRef ? 'REFERAT' : 'MUSTAQIL ISH', { bold: true, size: 44, after: 480 }));
+  if (inst || !skip) ch.push(c(inst ? inst.toUpperCase() : '__________________________________________', { bold: true, size: 28, after: (inst && !faculty) ? 1800 : 120 }));
+  if (!inst && !skip) ch.push(c('(oliy ta’lim muassasasi nomi)', { size: 20, italics: true, after: faculty ? 120 : 1800 }));
+  if (faculty) ch.push(c(faculty.toUpperCase(), { bold: true, size: 26, after: 1800 }));
+  if (!inst && skip && !faculty) ch.push(c('', { after: 1500 })); // keep the title page layout without the blank line
+  ch.push(c(isRef ? 'REFERAT' : 'MUSTAQIL ISH', { bold: true, size: 120, after: 480 }));
   if (plan.subject) ch.push(c(`Fan: ${uz(field(plan.subject, 120))}`, { after: 120 }));
-  ch.push(new Paragraph({ alignment: D.AL.c, spacing: { after: 1800, line: 360 }, children: [...D.runs('Mavzu: ', { size: 28, bold: true }), ...D.runs(`«${mavzu}»`, { size: 28, bold: true })] }));
+  ch.push(new Paragraph({ alignment: D.AL.c, spacing: { after: 1400, line: 360 }, children: [...D.runs('Mavzu: ', { size: 28, bold: true }), ...D.runs(`«${mavzu}»`, { size: 28, bold: true })] }));
   for (const [l, v] of [['Bajaruvchi:', author], ['Guruh:', group], ['Qabul qildi:', teacher]])
     if (v || !skip) ch.push(D.P(null, { left: 4800, after: 160, pre: D.runs(l + ' ', { size: 28, bold: true }), children: D.runs(v || '____________________', { size: 28 }) }));
-  ch.push(c(`${ol.city} — ${year}`, { bold: true, before: 1600 }));
+  ch.push(c(`${ol.city} — ${year}`, { bold: true, before: 1200 }));
 
   ch.push(c(isRef ? 'MUNDARIJA' : 'REJA', { bold: true, pageBreakBefore: true, after: 240 }));
   ch.push(D.P('@@TOC@@', { size: 28 }));

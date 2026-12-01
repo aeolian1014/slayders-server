@@ -133,4 +133,59 @@ function salvageList(text, key) {
 
 const safeName = t => String(t || 'Hujjat').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'Hujjat';
 
-module.exports = { ask, clean, field, orderBlock, LANG, parseMarked, parseBlocks, blocksWords, words, salvageList, safeName, uz, parseJson };
+const UNI_MAP = {
+  narxoz: 'Toshkent davlat iqtisodiyot universiteti',
+  narhoz: 'Toshkent davlat iqtisodiyot universiteti',
+  tdiu: 'Toshkent davlat iqtisodiyot universiteti',
+  tsue: 'Toshkent davlat iqtisodiyot universiteti',
+  ozmu: 'O‘zbekiston Milliy universiteti',
+  uzmu: 'O‘zbekiston Milliy universiteti',
+  tatu: 'Toshkent axborot texnologiyalari universiteti',
+  tuit: 'Toshkent axborot texnologiyalari universiteti',
+  tdyu: 'Toshkent davlat yuridik universiteti',
+  tsul: 'Toshkent davlat yuridik universiteti',
+  yuridik: 'Toshkent davlat yuridik universiteti',
+  tdtu: 'Toshkent davlat texnika universiteti',
+  politex: 'Toshkent davlat texnika universiteti',
+  toshmi: 'Toshkent tibbiyot akademiyasi',
+  tta: 'Toshkent tibbiyot akademiyasi',
+  tdpu: 'Toshkent davlat pedagogika universiteti',
+  nizomiy: 'Toshkent davlat pedagogika universiteti',
+  ozdjtu: 'O‘zbekiston davlat jahon tillari universiteti',
+  uzdjtu: 'O‘zbekiston davlat jahon tillari universiteti',
+  tiiame: '«TIQXMMI» Milliy tadqiqot universiteti',
+  irrigatsiya: '«TIQXMMI» Milliy tadqiqot universiteti',
+  tmi: 'Toshkent moliya instituti',
+  samdu: 'Samarqand davlat universiteti',
+  buxdu: 'Buxoro davlat universiteti',
+  fardu: 'Farg‘ona davlat universiteti',
+  farpi: 'Farg‘ona politexnika instituti',
+  anddu: 'Andijon davlat universiteti',
+  adu: 'Andijon davlat universiteti',
+  namdu: 'Namangan davlat universiteti',
+  qardu: 'Qarshi davlat universiteti',
+  urdu: 'Urganch davlat universiteti',
+  terdu: 'Termiz davlat universiteti',
+  guldu: 'Guliston davlat universiteti',
+  qdu: 'Qoraqalpoq davlat universiteti',
+  inha: 'Toshkent shahridagi Inha universiteti',
+  inxa: 'Toshkent shahridagi Inha universiteti',
+  wiut: 'Toshkent shahridagi Xalqaro Vestminster universiteti',
+  vestminster: 'Toshkent shahridagi Xalqaro Vestminster universiteti',
+  turin: 'Toshkent shahridagi Turin politexnika universiteti',
+  yodju: 'Toshkent Kimyo xalqaro universiteti',
+  kiut: 'Toshkent Kimyo xalqaro universiteti',
+};
+
+function normalizeUniversity(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const key = s.toLowerCase().replace(/['`‘’ʻʼ´.\-_\s]/g, '');
+  if (UNI_MAP[key]) return UNI_MAP[key];
+  for (const [abbr, full] of Object.entries(UNI_MAP)) {
+    if (key.includes(abbr) && s.length <= 20) return full;
+  }
+  return s;
+}
+
+module.exports = { ask, clean, field, orderBlock, LANG, parseMarked, parseBlocks, blocksWords, words, salvageList, safeName, uz, parseJson, normalizeUniversity };
