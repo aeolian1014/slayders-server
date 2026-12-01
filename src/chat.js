@@ -245,11 +245,32 @@ async function chat(userId, userText, attachments = [], service = "") {
   };
 
   // Hard safeguard: if user only named a service without giving any topic, ask for the topic first!
-  if (requestedKind && isServiceOnlyWithoutTopic(userText) && (!attachments || attachments.length === 0)) {
+  if (requestedKind && requestedKind !== 'tahrirlash' && isServiceOnlyWithoutTopic(userText) && (!attachments || attachments.length === 0)) {
     const label = SERVICE_LABELS[requestedKind] || 'Fayl';
     const askTopic = `${label} tayyorlaymiz! Qaysi mavzuda bo‘lsin? Mavzuni yozing:`;
     addMessage(userId, 'assistant', askTopic);
     return { reply: askTopic, plan: null };
+  }
+
+  // Deterministic plan fallback for tahrirlash when user attached a doc + gave edit/expand instructions
+  if (!plan && requestedKind === 'tahrirlash') {
+    const docAtt = attachments && attachments.find(a => /\.(docx|pdf|pptx)$/i.test(a.name));
+    if (docAtt && userText.trim().length >= 5) {
+      const isPptx = /\.pptx$/i.test(docAtt.name);
+      const expM = !isPptx && /(\d+)\s*(?:bet|sahifa|varaq)/i.exec(userText);
+      const expandPages = expM ? Math.min(20, Math.max(1, parseInt(expM[1], 10))) : 0;
+      const editCount = expandPages > 0 && !/(?:almashtir|o['‘]zgartir|o['‘]chir|qil|tuzat|yoz)/i.test(userText)
+        ? 0
+        : (userText.split(/[,;\n]+/).length > 3 ? 4 : 1);
+      plan = {
+        kind: 'tahrirlash',
+        title: docAtt.name,
+        details: userText.trim(),
+        edit_count: editCount,
+        expand_pages: expandPages,
+      };
+      reply = `Tahrirlash rejasi tayyor!\n\n- **Fayl:** ${plan.title}\n- **O‘zgartirish:** ${userText.trim()}\n${expandPages > 0 ? `- **Kengaytirish:** +${expandPages} bet\n` : ''}\nBoshlash uchun pastdagi tugmani bosing.`;
+    }
   }
 
   // Hard safeguard: NEVER output a plan on the first turn without asking the questionnaire!
