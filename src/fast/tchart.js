@@ -2,7 +2,7 @@
 // src/fast/tchart.js — T-chart: 2 parallel calls (two sections each), own 2-column docx table grouped by sections I-IV.
 
 const D = require('./docx-common');
-const { ask, orderBlock, LANG, parseJson, salvageList, uz, field } = require('./llm');
+const { ask, orderBlock, langSpec, parseJson, salvageList, uz, field } = require('./llm');
 const { getRefs } = require('./refs');
 
 const PARTS = [
@@ -13,7 +13,7 @@ const PARTS = [
 const prompt = (plan, attachText, part) => `You are an expert Uzbek analyst preparing a T-chart (T-chizma): problems/analysis on the left, proposals/solutions on the right. Write two sections of it as ONE strict JSON object. Output ONLY the JSON, compact.
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 Write exactly these two sections (adapt each theme to the topic; the other sections are written by someone else at the same time):
 ${PARTS[part].map(([n, t]) => `- "${n}. <short section title in Uzbek, 3-7 words>" — theme: ${t}`).join('\n')}

@@ -2,7 +2,7 @@
 // src/fast/crossword.js — AI writes words + clues, OUR code builds the grid (greedy placement with intersections) and the docx.
 
 const D = require('./docx-common');
-const { ask, orderBlock, LANG, parseJson, salvageList, uz, field } = require('./llm');
+const { ask, orderBlock, langSpec, parseJson, salvageList, uz, field } = require('./llm');
 const { getRefs } = require('./refs');
 
 const N = 15, MIN_PLACED = 10, CELL = 540;
@@ -15,7 +15,7 @@ function prompt(plan, attachText, n, part) {
   return `You are an expert Uzbek university teacher writing crossword material. Give ${n} terms with clues as ONE strict JSON object. Output ONLY the JSON, compact.
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 FOCUS OF THIS PART (the other part is written by someone else at the same time): ${FOCUS[(part - 1) % FOCUS.length]}.
 

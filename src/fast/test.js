@@ -2,7 +2,7 @@
 // src/fast/test.js — multiple-choice test bank: 2-3 parallel calls of ~20 questions, own docx with the answer key grid.
 
 const D = require('./docx-common');
-const { ask, orderBlock, LANG, parseJson, salvageList, uz, field } = require('./llm');
+const { ask, orderBlock, langSpec, parseJson, salvageList, uz, field } = require('./llm');
 const { getRefs } = require('./refs');
 
 const FOCUS = ['asosiy tushunchalar, atamalar va ta’riflar', 'qonunchilik, tarix, institutlar va xalqaro tajriba', 'statistika, ko‘rsatkichlar, formulalar va tahlil', 'amaliy misollar va vaziyatli masalalar', 'muammolar, omillar va istiqbollar', 'taqqoslash, tasniflash va sabab-oqibat'];
@@ -17,7 +17,7 @@ function prompt(plan, attachText, n, part, parts) {
   return `You are an expert Uzbek university examiner. Write ${n} multiple-choice test questions as ONE strict JSON object. Output ONLY the JSON, compact on as few lines as possible.
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 This is part ${part} of ${parts} of a larger test (other parts are written by someone else at the same time, so stay in your lane). FOCUS OF THIS PART: ${FOCUS[(part - 1) % FOCUS.length]}.
 

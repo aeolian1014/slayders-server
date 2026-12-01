@@ -6,7 +6,37 @@ const path = require('node:path');
 const { Paragraph, Bookmark, TextRun, ImageRun } = require('docx');
 const JSZip = require('jszip');
 const D = require('./docx-common');
-const { ask, orderBlock, field, LANG, parseMarked, parseBlocks, blocksWords, words, parseJson, uz, normalizeUniversity } = require('./llm');
+const { ask, orderBlock, field, langCode, langSpec, parseMarked, parseBlocks, blocksWords, words, parseJson, uz, normalizeUniversity } = require('./llm');
+
+const PAPER_UI = {
+  uz: {
+    m1: 'O‘ZBEKISTON RESPUBLIKASI', m2: 'OLIY TA’LIM, FAN VA INNOVATSIYALAR VAZIRLIGI',
+    ref: 'REFERAT', mt: 'MUSTAQIL ISH', subj: 'Fan:', topic: 'Mavzu:',
+    author: 'Bajaruvchi:', group: 'Guruh:', teacher: 'Qabul qildi:',
+    tocRef: 'MUNDARIJA', tocMt: 'REJA', intro: 'KIRISH',
+    chap: (i, t) => `${i + 1}-BOB. ${t.toUpperCase()}`,
+    concl: 'XULOSA VA TAVSIYALAR', refs: 'FOYDALANILGAN ADABIYOTLAR RO‘YXATI',
+    fig: (n, t) => `${n}-rasm. ${t}`, city: 'Toshkent',
+  },
+  en: {
+    m1: 'REPUBLIC OF UZBEKISTAN', m2: 'MINISTRY OF HIGHER EDUCATION, SCIENCE AND INNOVATIONS',
+    ref: 'REFERAT', mt: 'INDEPENDENT WORK', subj: 'Subject:', topic: 'Topic:',
+    author: 'Prepared by:', group: 'Group:', teacher: 'Checked by:',
+    tocRef: 'TABLE OF CONTENTS', tocMt: 'OUTLINE', intro: 'INTRODUCTION',
+    chap: (i, t) => `CHAPTER ${i + 1}. ${t.toUpperCase()}`,
+    concl: 'CONCLUSION AND RECOMMENDATIONS', refs: 'REFERENCES',
+    fig: (n, t) => `Figure ${n}. ${t}`, city: 'Tashkent',
+  },
+  ru: {
+    m1: 'РЕСПУБЛИКА УЗБЕКИСТАН', m2: 'МИНИСТЕРСТВО ВЫСШЕГО ОБРАЗОВАНИЯ, НАУКИ И ИННОВАЦИЙ',
+    ref: 'РЕФЕРАТ', mt: 'САМОСТОЯТЕЛЬНАЯ РАБОТА', subj: 'Предмет:', topic: 'Тема:',
+    author: 'Выполнил(а):', group: 'Группа:', teacher: 'Проверил(а):',
+    tocRef: 'СОДЕРЖАНИЕ', tocMt: 'ПЛАН', intro: 'ВВЕДЕНИЕ',
+    chap: (i, t) => `ГЛАВА ${i + 1}. ${t.toUpperCase()}`,
+    concl: 'ЗАКЛЮЧЕНИЕ И РЕКОМЕНДАЦИИ', refs: 'СПИСОК ИСПОЛЬЗОВАННОЙ ЛИТЕРАТУРЫ',
+    fig: (n, t) => `Рис. ${n}. ${t}`, city: 'Ташкент',
+  },
+};
 
 const PARALLEL = 4;            // 4 grouped section calls: avoids bursting past Gemini API RPM limits while staying fast
 const TEXT_W = 11906 - D.cm(3) - D.cm(1.5);
@@ -33,15 +63,17 @@ function partition(w, k) {
 }
 
 function outlinePrompt(plan, attachText, kind) {
-  return `You are an expert Uzbek university academic writer planning a ${kind === 'referat' ? 'referat' : 'mustaqil ish (independent study paper)'}. Output ONLY one strict JSON object, no markdown, no commentary, compact on one line.
+  const lc = langCode(plan);
+  const langName = lc === 'en' ? 'English' : lc === 'ru' ? 'Russian' : 'Uzbek';
+  return `You are an expert university academic writer planning a ${kind === 'referat' ? 'referat' : 'mustaqil ish (independent study paper)'} in ${langName}. Output ONLY one strict JSON object, no markdown, no commentary, compact on one line.
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
-If the student's details list required chapters or points, follow them. Otherwise use this logic: chapter 1 = theoretical and methodological foundations (concepts, foreign experience, methodology); chapter 2 = analysis (current state in Uzbekistan, key indicators, evaluation); chapter 3 = problems, practice and proposals.
+If the student's details list required chapters or points, follow them. Otherwise use this logic: chapter 1 = theoretical and methodological foundations; chapter 2 = analysis and empirical evidence; chapter 3 = problems, practice and proposals. All chapter and paragraph titles MUST be written in ${langName}.
 
 JSON SHAPE:
-{"city":"city of the institution (Toshkent if unknown)","title":"the paper's topic as a clean title, <= 110 chars","bob":[{"t":"chapter title, <= 90 chars, no numbering","p":["paragraph title <= 95 chars, no numbering","...","..."]}, ...exactly 3 chapters with exactly 3 paragraph titles each]}`;
+{"city":"city of the institution (${PAPER_UI[lc].city} if unknown)","title":"the paper's topic as a clean title in ${langName}, <= 110 chars","bob":[{"t":"chapter title in ${langName}, <= 90 chars, no numbering","p":["paragraph title in ${langName} <= 95 chars, no numbering","...","..."]}, ...exactly 3 chapters with exactly 3 paragraph titles each]}`;
 }
 
 function parseOutline(text) {
@@ -76,17 +108,19 @@ function sectionList(ol, W) {
 }
 
 function groupPrompt(plan, ol, attachText, items, kind) {
-  return `You are an expert Uzbek university academic writer. Write some sections of a ${kind === 'referat' ? 'referat' : 'mustaqil ish'} in academic Uzbek prose. Output PLAIN TEXT only.
+  const lc = langCode(plan);
+  const langName = lc === 'en' ? 'English' : lc === 'ru' ? 'Russian' : 'academic Uzbek';
+  return `You are an expert university academic writer. Write some sections of a ${kind === 'referat' ? 'referat' : 'mustaqil ish'} in fluent ${langName} prose. Output PLAIN TEXT only.
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 ${outlineText(ol)}
 
 WRITE THESE SECTIONS, in this order. Before each section put its marker alone on a line, exactly like "### ${items[0].id}", then the text of that section. Do not repeat the section heading in the text.
 ${items.map(s => `### ${s.id}  (${s.title}) — about ${s.w} words. ${s.how}`).join('\n\n')}
 
-FORMAT RULES: paragraphs separated by one blank line; no headings, no markdown (only the **bold** labels where stated), no emojis, no "Xulosa" inside other sections. Lists only as lines starting with "- " (or "1." where stated). Write the full requested length: every section is about its stated number of words. Output nothing but the markers and texts.`;
+FORMAT RULES: paragraphs separated by one blank line; no headings, no markdown (only the **bold** labels where stated), no emojis. Lists only as lines starting with "- " (or "1." where stated). Write the full requested length: every section is about its stated number of words. Output nothing but the markers and texts.`;
 }
 
 async function writeSections(plan, ol, attachText, items, jobDir, kind) {
@@ -125,12 +159,14 @@ async function writeSections(plan, ol, attachText, items, jobDir, kind) {
 }
 
 async function writeRefs(plan, ol, attachText, jobDir) {
-  const prompt = `List 13 REAL bibliographic sources for an Uzbek university paper. Output ONLY the list, one source per line, no numbering, no commentary.
+  const lc = langCode(plan);
+  const langName = lc === 'en' ? 'English' : lc === 'ru' ? 'Russian' : 'Uzbek';
+  const prompt = `List 13 REAL bibliographic sources for a university paper (written in ${langName}). Output ONLY the list, one source per line, no numbering, no commentary.
 
 ${orderBlock(plan, '')}
 Paper title: ${ol ? ol.title : plan.topic}
 
-Mix, in this order: 3-4 laws / Presidential decrees / resolutions of the Republic of Uzbekistan that really exist (with number, date, full name; e.g. PF-60 of 28.01.2022 on the Taraqqiyot strategiyasi 2022-2026, PF-6079 of 05.10.2020 on Raqamli O‘zbekiston-2030, when relevant); 3-4 textbooks or monographs by Uzbek scholars of this subject (real authors, publisher, city, year); 3-4 foreign monographs or articles (real, well known, with publisher/journal and year); 2 official portals (stat.uz, cbu.uz, lex.uz, data.egov.uz, World Bank, relevant ministry). Use only sources you are sure exist; never invent registration numbers, page numbers or URLs paths you are not sure of (omit them instead). Uzbek Latin script for Uzbek titles, original language for foreign ones. Use the GOST/APA-like format: Author. Title. — City: Publisher, Year. — pages.`;
+Mix real laws/reports, academic textbooks/monographs, peer-reviewed journal articles, and official data portals (World Bank, UN, UNESCO, stat.uz, etc.) relevant to the topic. Use only sources you are sure exist; never invent registration numbers or fake URLs. Format: Author. Title. — City: Publisher, Year. — pages.`;
   const accept = text => {
     const list = text.split('\n').map(l => uz(l.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '').replace(/\*\*/g, '').trim())).filter(l => l.length > 25);
     if (list.length < 8) throw new Error('refs: too few');
@@ -249,41 +285,44 @@ async function build(plan, jobDir, attachText, kind) {
   const paperImgs = await imgsP;
   const tSections = sec();
 
+  const lc = langCode(plan);
+  const UI = PAPER_UI[lc] || PAPER_UI.uz;
+
   // ---- struct (for headings, contents, estimate)
   const struct = [], toc = [];
   const add = (level, text, key, blocks) => { struct.push({ [level === 1 ? 'h1' : 'h2']: text, key, blocks }); toc.push({ level, text, key }); };
-  add(1, 'KIRISH', 'K', byId.K);
+  add(1, UI.intro, 'K', byId.K);
   ol.bob.forEach((b, i) => {
-    add(1, `${i + 1}-BOB. ${b.t.toUpperCase()}`, 'B' + i, []);
+    add(1, UI.chap(i, b.t), 'B' + i, []);
     b.p.forEach((p, j) => add(2, `${i + 1}.${j + 1}. ${p}`, `${i + 1}.${j + 1}`, byId[`${i + 1}.${j + 1}`]));
   });
-  add(1, 'XULOSA VA TAVSIYALAR', 'X', byId.X);
-  add(1, 'FOYDALANILGAN ADABIYOTLAR RO‘YXATI', 'R', refs.map(r => ({ t: 'p', text: r })));
+  add(1, UI.concl, 'X', byId.X);
+  add(1, UI.refs, 'R', refs.map(r => ({ t: 'p', text: r })));
   const pg = estimate(struct, toc.length);
   toc.forEach((e, i) => { e.anchor = '_Toc' + (100 + i); e.page = String(pg[e.key]); });
 
-  // ---- document
+  // ---- document (classic Uzbek university title page spacing: Mavzu lower, Bajaruvchi lower-right, Toshkent — 2026 at bottom center)
   const year = new Date().getFullYear();
   const author = uz(field(plan.author, 80)), group = uz(field(plan.group, 60)), inst = uz(normalizeUniversity(field(plan.institution, 120)));
   const teacher = uz(field(plan.teacher, 80)), faculty = uz(field(plan.faculty, 100));
   const mavzu = uz(field(plan.topic || plan.title, 200)) || ol.title;
   const ch = [];
   const c = (t, o = {}) => D.P(t, { align: 'c', line: 360, ...o });
-  ch.push(c('O‘ZBEKISTON RESPUBLIKASI', { bold: true, size: 28 }));
-  ch.push(c('OLIY TA’LIM, FAN VA INNOVATSIYALAR VAZIRLIGI', { bold: true, size: 28, after: 480 }));
+  ch.push(c(UI.m1, { bold: true, size: 28 }));
+  ch.push(c(UI.m2, { bold: true, size: 28, after: 480 }));
   const skip = !!plan.no_personal; // student declined personal details: no blanks at all
   if (inst || !skip) ch.push(c(inst ? inst.toUpperCase() : '__________________________________________', { bold: true, size: 28, after: (inst && !faculty) ? 1800 : 120 }));
   if (!inst && !skip) ch.push(c('(oliy ta’lim muassasasi nomi)', { size: 20, italics: true, after: faculty ? 120 : 1800 }));
   if (faculty) ch.push(c(faculty.toUpperCase(), { bold: true, size: 26, after: 1800 }));
-  if (!inst && skip && !faculty) ch.push(c('', { after: 1500 })); // keep the title page layout without the blank line
-  ch.push(c(isRef ? 'REFERAT' : 'MUSTAQIL ISH', { bold: true, size: 120, after: 480 }));
-  if (plan.subject) ch.push(c(`Fan: ${uz(field(plan.subject, 120))}`, { after: 120 }));
-  ch.push(new Paragraph({ alignment: D.AL.c, spacing: { after: 1400, line: 360 }, children: [...D.runs('Mavzu: ', { size: 28, bold: true }), ...D.runs(`«${mavzu}»`, { size: 28, bold: true })] }));
-  for (const [l, v] of [['Bajaruvchi:', author], ['Guruh:', group], ['Qabul qildi:', teacher]])
-    if (v || !skip) ch.push(D.P(null, { left: 4800, after: 160, pre: D.runs(l + ' ', { size: 28, bold: true }), children: D.runs(v || '____________________', { size: 28 }) }));
-  ch.push(c(`${ol.city} — ${year}`, { bold: true, before: 1200 }));
+  if (!inst && skip && !faculty) ch.push(c('', { after: 1500 }));
+  ch.push(c(isRef ? UI.ref : UI.mt, { bold: true, size: 120, after: 1200 }));
+  if (plan.subject) ch.push(c(`${UI.subj} ${uz(field(plan.subject, 120))}`, { after: 140 }));
+  ch.push(new Paragraph({ alignment: D.AL.c, spacing: { after: 2200, line: 360 }, children: [...D.runs(`${UI.topic} `, { size: 28, bold: true }), ...D.runs(`«${mavzu}»`, { size: 28, bold: true })] }));
+  for (const [l, v] of [[UI.author, author], [UI.group, group], [UI.teacher, teacher]])
+    if (v || !skip) ch.push(D.P(null, { left: 4800, after: 140, pre: D.runs(l + ' ', { size: 28, bold: true }), children: D.runs(v || '____________________', { size: 28 }) }));
+  ch.push(c(`${ol.city || UI.city} — ${year}`, { bold: true, before: 2400 }));
 
-  ch.push(c(isRef ? 'MUNDARIJA' : 'REJA', { bold: true, pageBreakBefore: true, after: 240 }));
+  ch.push(c(isRef ? UI.tocRef : UI.tocMt, { bold: true, pageBreakBefore: true, after: 240 }));
   ch.push(D.P('@@TOC@@', { size: 28 }));
 
   const numInst = { n: 0 };
@@ -307,7 +346,7 @@ async function build(plan, jobDir, attachText, kind) {
           keepNext: true,
           children: [new ImageRun({ data: im.data, transformation: { width: im.width, height: im.height }, type: 'png' })],
         }));
-        ch.push(c(`${imgIdx}-rasm. ${s.h2.replace(/^\d+\.\d+\.\s*/, '')}`, { size: 24, italics: true, after: 180 }));
+        ch.push(c(UI.fig(imgIdx, s.h2.replace(/^\d+\.\d+\.\s*/, '')), { size: 24, italics: true, after: 180 }));
       }
     }
   }

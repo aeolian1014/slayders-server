@@ -2,7 +2,7 @@
 // src/fast/esse.js — mini_esse (1 page, TNR 16) and asoslangan_esse (~1500 words, TNR 12, every sentence numbered by our code).
 
 const D = require('./docx-common');
-const { ask, orderBlock, LANG, parseMarked, parseBlocks, words, uz, field } = require('./llm');
+const { ask, orderBlock, langSpec, parseMarked, parseBlocks, words, uz, field } = require('./llm');
 const { getRefs } = require('./refs');
 
 /** mini when the plan asks for about one page or less; asoslangan otherwise */
@@ -46,7 +46,7 @@ function numberedPrompt(plan, attachText, sec) {
   return `You are an expert Uzbek university essay writer. Write ONE section of an evidence-based essay (esse). Output PLAIN TEXT only: the section text, nothing else (no heading, no markdown).
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 THE WHOLE ESSAY HAS THESE SECTIONS (others are written at the same time by someone else, do not repeat them):
 ${TITLES.map(s => `- ${s.t}: ${s.brief}`).join('\n')}
@@ -59,7 +59,7 @@ function miniPrompt(plan, attachText) {
   return `You are an expert Uzbek university essay writer. Write a mini-esse (mini essay) as ONE single paragraph of 150-175 words (never more than 180). Output PLAIN TEXT only: the paragraph, nothing else (no title, no markdown, no line breaks).
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 Structure inside the single paragraph: the thesis about the topic, 2-3 arguments with one real fact or example from Uzbekistan, and the last sentence MUST begin exactly with "Xulosa qilib aytganda," followed by the final conclusion and the author's own view. Cohesive, logical, impactful.`;
 }

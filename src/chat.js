@@ -279,6 +279,12 @@ async function chat(userId, userText, attachments = [], service = "") {
       const { normalizeUniversity } = require('./fast/llm');
       plan.institution = normalizeUniversity(plan.institution);
     }
+    const allRecentUserText = [userText, ...history.filter(m => m.role === 'user').slice(-4).map(m => m.text)].join(' ');
+    if (/\b(?:ingliz\s*tilida|in\s+english|english)\b/i.test(allRecentUserText)) {
+      plan.language = 'ingliz';
+    } else if (/\b(?:rus\s*tilida|ruscha|на\s+русском|russian)\b/i.test(allRecentUserText)) {
+      plan.language = 'rus';
+    }
     // Force plan.kind to match what the user actually requested (never stick to prezentatsiya)
     if (requestedKind && plan.kind !== requestedKind) {
       plan.kind = requestedKind;

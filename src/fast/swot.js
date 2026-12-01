@@ -3,7 +3,7 @@
 
 const { TextRun } = require('docx');
 const D = require('./docx-common');
-const { ask, orderBlock, LANG, parseJson, salvageList, uz, field } = require('./llm');
+const { ask, orderBlock, langSpec, parseJson, salvageList, uz, field } = require('./llm');
 const { getRefs } = require('./refs');
 
 const Q = {
@@ -22,7 +22,7 @@ const STRAT = {
 const quadPrompt = (plan, attachText, k) => `You are an expert Uzbek strategic analyst. Write the ${Q[k].what} for a SWOT analysis of the topic below, as ONE strict JSON object. Output ONLY the JSON, compact.
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 Exactly 4 points. Each point: "l" = a short bold label (2-6 words), "t" = the analysis of 1-2 sentences (about 30 words, specific, with a real fact where possible), "e" = a practical example of 1 sentence (real situation, organisation, programme or figure from Uzbekistan or the world; it will be shown after "Amaliy misol:", so do not repeat those words).${k === 'S' ? '\nAlso add "overview": 2-3 sentences explaining the scope of this SWOT analysis (what is analysed and from whose point of view).' : ''}
 JSON SHAPE: {${k === 'S' ? '"overview":"...",' : ''}"${k}":[{"l":"label","t":"analysis","e":"example"}]}`;
@@ -38,7 +38,7 @@ function parseQuad(text, k) {
 const stratPrompt = (plan, attachText, labels) => `You are an expert Uzbek strategic analyst. Using the SWOT points below, write the strategic cross-matrix and the conclusion as ONE strict JSON object. Output ONLY the JSON, compact.
 
 ${orderBlock(plan, attachText)}
-${LANG}
+${langSpec(plan)}
 
 SWOT POINTS (labels):
 ${Object.keys(Q).map(k => `${k}: ${labels[k].join('; ')}`).join('\n')}

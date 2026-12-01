@@ -32,17 +32,23 @@ function buildPrompt(plan, count, attachText, userImagesCount = 0) {
   const planItemsPrompt = planItems.length >= 2
     ? `\nMUHIM REJA SHARTI (AGENDA): Taqdimotning 2-slaydi "agenda" (Reja) bo'lib, uning "items" ro'yxatida AYNAN QUYIDAGI ${planItems.length} ta reja bandi (o'zgartirilmasdan va tushirib qoldirilmasdan) kiritilishi SHART:\n${planItems.map((it, idx) => `${idx + 1}. ${it}`).join('\n')}\n`
     : '';
-  return `You are an expert Uzbek university presentation writer. Write the full content of a student presentation as ONE strict JSON object. Output ONLY the JSON, no markdown, no commentary.
+  const l = String((plan && plan.language) || '').toLowerCase();
+  const langLine = /ingliz|english|\ben\b/i.test(l)
+    ? 'LANGUAGE AND CONTENT: Write ALL slides strictly in fluent academic English. Real facts, real studies, real figures with source and year. No filler, no vague phrases, no invented numbers. Do NOT write in Uzbek.'
+    : /rus|russian|рус|\bru\b/i.test(l)
+      ? 'LANGUAGE AND CONTENT: Write ALL slides strictly in fluent academic Russian (Cyrillic). Real facts, real studies, real figures with source and year. No filler, no vague phrases, no invented numbers. Do NOT write in Uzbek.'
+      : 'LANGUAGE AND CONTENT: Uzbek Latin script (o\', g\', sh, ch, ng; write o‘ and g‘ with the proper ‘ mark). Fluent academic Uzbek. Real local facts: Uzbekistan, real laws/decrees (PF-..., PQ-... with numbers and dates), IT Park, stat.uz, real figures with their source and year. No filler, no vague phrases, no invented numbers. Each slide must say something specific.';
+  return `You are an expert university presentation writer. Write the full content of a student presentation as ONE strict JSON object. Output ONLY the JSON, no markdown, no commentary.
 ${userImgHint}${planItemsPrompt}
 ORDER:
 - Topic: ${plan.topic || plan.title}
-- Subject (fan): ${plan.subject || ''}
+- Subject: ${plan.subject || ''}
 - Institution: ${plan.institution || ''}
 - Details wanted by the student: ${plan.details || '-'}
 - Style wish: ${plan.style || 'premium, modern'}
 - Exactly ${count} slides in "slides". Slide 1 is "cover", slide 2 is "agenda", last slide is "closing". The middle slides use the other layouts, mixed so no two neighbours share a layout; use each of cards, stats, steps, compare, table at least once when ${count} >= 10.
 
-LANGUAGE AND CONTENT: Uzbek Latin script (o', g', sh, ch, ng; write o‘ and g‘ with the proper ‘ mark). Fluent academic Uzbek. Real local facts: Uzbekistan, real laws/decrees (PF-..., PQ-... with numbers and dates), IT Park, stat.uz, real figures with their source and year. No filler, no vague phrases, no invented numbers. Each slide must say something specific.
+${langLine}
 
 JSON SHAPE:
 {"theme_hint":"2-4 English words describing the mood",
