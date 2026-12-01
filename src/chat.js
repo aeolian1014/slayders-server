@@ -70,7 +70,7 @@ function parsePlan(text) {
     .replace(/[^\n]*JSON[^\n]*/gi, '')
     .replace(/^[*-]\s*\*\*Hajmi(?:\s+va\s+turi)?:\*\*[^\n]*\n?/gmi, '')
     .replace(/^[*-]\s*Hajmi(?:\s+va\s+turi)?:[^\n]*\n?/gmi, '')
-    .replace(/Faylni\s+tayyorlashni\s+boshlash\s+uchun\s+pastdagi\s+tugmani\s+bosing\.?/gi, 'Pastdagi tugmalar orqali slayd hajmi va turini tanlab, boshlashingiz mumkin.')
+    .replace(/Faylni\s+tayyorlashni\s+boshlash\s+uchun\s+pastdagi\s+tugmani\s+bosing\.?/gi, 'Pastdagi tugmalar orqali hajmini tanlab, boshlashingiz mumkin.')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
@@ -207,8 +207,36 @@ async function chat(userId, userText, attachments = [], service = "") {
 
   let { reply, plan } = parsePlan(result.text);
 
+  const requestedKind = detectRequestedKind(userText, history, service);
+  const DEFAULT_SIZES = {
+    prezentatsiya: '10 slayd',
+    referat: '15 bet',
+    mustaqil_ish: '15 bet',
+    test: '20 ta savol',
+    esse: '3 bet',
+    krossvord: '',
+    swot: '',
+    t_chizma: '',
+  };
+
+  // Hard safeguard: if user only named a service without giving any topic, ask for the topic first!
+  if (requestedKind && isServiceOnlyWithoutTopic(userText) && (!attachments || attachments.length === 0)) {
+    const label = SERVICE_LABELS[requestedKind] || 'Fayl';
+    const askTopic = `${label} tayyorlaymiz! Qaysi mavzuda bo‘lsin? Mavzuni yozing:`;
+    addMessage(userId, 'assistant', askTopic);
+    return { reply: askTopic, plan: null };
+  }
+
   // Hard safeguard: NEVER output a plan on the first turn without asking the questionnaire!
   if (plan) {
+    // Force plan.kind to match what the user actually requested (never stick to prezentatsiya)
+    if (requestedKind && plan.kind !== requestedKind) {
+      plan.kind = requestedKind;
+      if (!plan.size || /slayd/i.test(plan.size) && requestedKind !== 'prezentatsiya') {
+        plan.size = DEFAULT_SIZES[requestedKind] || '';
+      }
+    }
+
     // Check if the immediately preceding assistant message was the questionnaire
     const lastAssistantMsg = [...history].reverse().find(m => m.role === 'assistant');
     const lastMsgWasQuestionnaire = lastAssistantMsg && (
@@ -226,7 +254,7 @@ async function chat(userId, userText, attachments = [], service = "") {
       // The AI jumped the gun! Suppress the plan and present the proper questionnaire.
       const topicName = plan.title || plan.topic || userText.slice(0, 60);
       const hasAttachments = attachments && attachments.length > 0;
-      const attText = hasAttachments ? "\nYuklangan fayl va rasmlaringiz qabul qilindi, ulardan slaydlarda foydalanamiz.\n" : "";
+      const attText = hasAttachments ? "\nYuklangan fayl va rasmlaringiz qabul qilindi, ishni tayyorlashda ulardan foydalanamiz.\n" : "";
 
       const safeQuestionnaire = `Mavzu qabul qilindi: «${topicName}»!${attText}
 Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
@@ -275,6 +303,36 @@ Titul varag‘i uchun quyidagi ma’lumotlarni kiritishingiz mumkin:
   return { reply, plan };
 }
 
+function detectRequestedKind(userText, history, service) {
+  const valid = ['prezentatsiya', 'referat', 'mustaqil_ish', 'test', 'krossvord', 'esse', 'swot', 't_chizma'];
+  if (service && valid.includes(service)) return service;
+  const recentTexts = [userText];
+  for (let i = history.length - 1; i >= 0 && recentTexts.length < 4; i--) {
+    if (history[i].role === 'user') recentTexts.push(history[i].text);
+  }
+  for (const t of recentTexts) {
+    if (!t) continue;
+    if (/\breferat\b/i.test(t)) return 'referat';
+    if (/\bmustaqil\s*ish\b/i.test(t)) return 'mustaqil_ish';
+    if (/\b(?:test|savollar)\b/i.test(t)) return 'test';
+    if (/\b(?:krossvord|crossword)\b/i.test(t)) return 'krossvord';
+    if (/\bswot\b/i.test(t)) return 'swot';
+    if (/\bt[\s-]*chizma\b/i.test(t)) return 't_chizma';
+    if (/\b(?:esse|insho)\b/i.test(t)) return 'esse';
+    if (/\b(?:prezentatsiya|slayd|taqdimot)\b/i.test(t)) return 'prezentatsiya';
+  }
+  return null;
+}
+
+function isServiceOnlyWithoutTopic(text) {
+  const cleaned = String(text || '')
+    .replace(/\b(?:prezentatsiya|slayd|taqdimot|referat|mustaqil\s*ish|test|krossvord|esse|insho|swot|tahlil|t[\s-]*chizma)\b/gi, '')
+    .replace(/\b(?:yasash|yasa|qilish|qil|yozish|yozib|yoz|tayyorlash|tayyorla|tuzish|tuzib|tuz|kerak|ber|menga|uchun|haqida|boshqa|yangi|yban|gandon|qotoq)\b/gi, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+  return cleaned.length < 3;
+}
+
 function extractPlanItems(details) {
   if (!details) return [];
   if (Array.isArray(details)) return details.map(s => String(s).trim()).filter(Boolean);
@@ -284,4 +342,4 @@ function extractPlanItems(details) {
   return text.split(/[\n;]+/).map(s => s.replace(/^\s*\d+[\.\)]\s*/, '').trim()).filter(Boolean);
 }
 
-module.exports = { chat, parsePlan, extractText, extractPlanItems };
+module.exports = { chat, parsePlan, extractText, extractPlanItems, detectRequestedKind, isServiceOnlyWithoutTopic };
