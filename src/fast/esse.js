@@ -52,7 +52,7 @@ THE WHOLE ESSAY HAS THESE SECTIONS (others are written at the same time by someo
 ${TITLES.map(s => `- ${s.t}: ${s.brief}`).join('\n')}
 
 YOUR SECTION: "${sec.t}" — about ${sec.w} words, in 2-3 paragraphs separated by a blank line.
-SENTENCE RULES (every sentence will be numbered by a program): SHORT sentences of about 12-18 words; every sentence ends with a full stop (no "?", "!" or "..."); NO abbreviations with dots (write "million", "milliard", "so‘m", "yil", full words) and no initials with dots (write "Alisher Navoiy" not "A. Navoiy"); no lists, no bullets, no numbering, no quotations with several sentences inside; decimals use a comma (2,5).`;
+WRITING RULES: fluent academic Uzbek prose, natural varied sentences, no lists, no bullets, no numbering; decimals use a comma (2,5).`;
 }
 
 function miniPrompt(plan, attachText) {
@@ -95,22 +95,20 @@ async function buildNumbered(plan, jobDir, attachText) {
       return { value: bl.map(p => p.replace(/\*\*/g, '')), complete: n >= sec.w * 0.5 };
     },
   })));
-  let no = 0;
   const topic = uz(field(plan.topic || plan.title, 200));
-  const ch = [D.P(`${topic.toUpperCase()} BO‘YICHA ASOSLANGAN MINI-ESSE`, { size: 28, bold: true, align: 'c', line: 276, after: 200 })];
+  const titleText = /\besse\b/i.test(topic) ? topic.toUpperCase() : `${topic.toUpperCase()} MAVZUSIDA ESSE`;
+  const ch = [D.P(titleText, { size: 28, bold: true, align: 'c', line: 276, after: 200 })];
   TITLES.forEach((sec, i) => {
     ch.push(D.P(sec.t, { size: 24, bold: true, align: 'l', line: 276, before: 180, after: 80, keepNext: true }));
     for (const para of got[i]) {
-      const runs = [];
-      for (const s of splitSentences(para)) { no++; runs.push(...D.runs(`**${no}.** ${s} `, { size: 24 })); }
-      ch.push(D.P(null, { align: 'j', line: 276, first: 567, after: 60, children: runs }));
+      ch.push(D.P(para, { size: 24, align: 'j', line: 276, first: 567, after: 80 }));
     }
   });
   const refs = await getRefs(plan, jobDir, attachText, 5);
   ch.push(D.P('FOYDALANILGAN ADABIYOTLAR RO‘YXATI', { size: 26, bold: true, align: 'l', line: 276, before: 360, after: 100, keepNext: true }));
   refs.slice(0, 5).forEach((r, i) => ch.push(D.P(`${i + 1}. ${r}`, { size: 24, align: 'j', line: 260, left: 425, hanging: 425, after: 50 })));
   const total = got.flat().reduce((a, p) => a + words(p), 0);
-  return { buf: await D.toBuffer(D.makeDoc(ch, { size: 24, line: 276, title: topic })), stats: { words: total, sentences: no } };
+  return { buf: await D.toBuffer(D.makeDoc(ch, { size: 24, line: 276, title: topic })), stats: { words: total } };
 }
 
 async function build(plan, jobDir, attachText) {
