@@ -6,7 +6,7 @@ const JSZip = require('jszip');
 const D = require('./docx-common');
 const { ask, orderBlock, field, LANG, parseMarked, parseBlocks, blocksWords, words, parseJson, uz } = require('./llm');
 
-const PARALLEL = 11;           // agy calls at once for the sections: one per section (6 grouped calls measured 167 s, too slow)
+const PARALLEL = 4;            // 4 grouped section calls: avoids bursting past Gemini API RPM limits while staying fast
 const TEXT_W = 11906 - D.cm(3) - D.cm(1.5);
 const WORDS_PER_PAGE = 220;    // measured effective capacity of TNR 14 / 1.5 (Word page count of a real run)
 const FIXED_PAGES = 5;         // title, contents, chapter-break gaps, references
@@ -258,7 +258,7 @@ async function build(plan, jobDir, attachText, kind) {
     if (s.h1) ch.push(h1(s.h1, s.key));
     else ch.push(h2(s.h2, s.key));
     if (s.key === 'R') refs.forEach(r => ch.push(D.P(r, { ...BODY, numbering: { reference: 'num', level: 0, instance: 999 } })));
-    else ch.push(...blockParas(s.blocks, numInst));
+    else ch.push(...blockParas(s.blocks || [], numInst));
   }
 
   const hStyle = (id, name, level, o) => ({ id, name, basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: D.FONT, size: 28, bold: true, color: '000000' }, paragraph: { keepNext: true, keepLines: true, outlineLevel: level, ...o } });

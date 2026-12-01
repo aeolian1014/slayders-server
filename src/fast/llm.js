@@ -66,8 +66,16 @@ const LANG = `LANGUAGE: fluent academic Uzbek, Latin script (o‘, g‘, sh, ch,
 /** "### id" marked plain text -> { id: text }. */
 function parseMarked(text, ids) {
   const out = {};
-  const parts = String(text).split(/^\s*#{2,4}\s*([A-Za-z0-9_.-]+)\s*$/m);
-  for (let i = 1; i < parts.length; i += 2) if (ids.includes(parts[i])) out[parts[i]] = parts[i + 1].trim();
+  const parts = String(text).split(/^\s*#{2,4}\s*([A-Za-z0-9_.-]+)(?:[.\s:(\-–—][^\n]*)?$/m);
+  for (let i = 1; i < parts.length; i += 2) {
+    const rawId = parts[i].trim();
+    const id = rawId.replace(/\.$/, '');
+    if (ids.includes(id)) out[id] = parts[i + 1].trim();
+    else if (ids.includes(rawId)) out[rawId] = parts[i + 1].trim();
+  }
+  if (ids.length === 1 && !out[ids[0]] && String(text || '').trim().length > 40) {
+    out[ids[0]] = String(text).trim();
+  }
   return out;
 }
 

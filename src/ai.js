@@ -93,12 +93,29 @@ const FALLBACK_CHAT_MODEL = 'gemini-3.8-flash-medium';
  */
 let lastClaudeQuotaAt = 0; // Claude quota gone on every account: skip the ~85 s try + account switch for 20 min
 
-async function runAgy({ model, prompt, cwd, timeoutSec = 120, family = 'gemini', skipPerms: skipOpt, doneWhen }) {
-  if (process.env.GEMINI_API_KEY) {
+// Concurrency limiter for Gemini REST API so parallel sections never burst past RPM limits
+const GEMINI_MAX_CONCURRENT = 3;
+let geminiActive = 0;
+const geminiQueue = [];
+function acquireGemini() {
+  return new Promise(resolve => {
+    if (geminiActive < GEMINI_MAX_CONCURRENT) { geminiActive++; resolve(); }
+    else geminiQueue.push(resolve);
+  });
+}
+function releaseGemini() {
+  if (geminiQueue.length > 0) geminiQueue.shift()();
+  else geminiActive = Math.max(0, geminiActive - 1);
+}
+
+const GEMINI_API_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.0-flash'];
+
+async function callGeminiApi(apiKey, prompt) {
+  let lastErr = '';
+  for (let attempt = 0; attempt < GEMINI_API_MODELS.length; attempt++) {
+    const m = GEMINI_API_MODELS[attempt];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`;
     try {
-      const apiKey = process.env.GEMINI_API_KEY.trim();
-      const m = 'gemini-3.5-flash-lite';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -109,12 +126,35 @@ async function runAgy({ model, prompt, cwd, timeoutSec = 120, family = 'gemini',
       });
       const data = await res.json();
       if (data.error) {
-        return { ok: false, text: `Gemini API Error: ${data.error.message}` };
+        lastErr = `Gemini API Error (${m}): ${data.error.message}`;
+        const msg = String(data.error.message || '');
+        if (/quota|rate|demand|unavailable|overloaded|not found|429|503/i.test(msg) || res.status === 429 || res.status === 503 || res.status === 404) {
+          await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+          continue;
+        }
+        return { ok: false, text: lastErr };
       }
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!text) {
+        lastErr = `Gemini API (${m}) returned empty text`;
+        continue;
+      }
       return { ok: true, text };
     } catch (e) {
-      return { ok: false, text: `Gemini API Fetch error: ${e.message}` };
+      lastErr = `Gemini API Fetch error (${m}): ${e.message}`;
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  }
+  return { ok: false, text: lastErr || 'Gemini API failed on all models' };
+}
+
+async function runAgy({ model, prompt, cwd, timeoutSec = 120, family = 'gemini', skipPerms: skipOpt, doneWhen }) {
+  if (process.env.GEMINI_API_KEY) {
+    await acquireGemini();
+    try {
+      return await callGeminiApi(process.env.GEMINI_API_KEY.trim(), prompt);
+    } finally {
+      releaseGemini();
     }
   }
 
