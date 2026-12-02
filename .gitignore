@@ -4,6 +4,7 @@ data/
 jobs/
 logs/
 .env
+.env.test
 *.log
 scratch/
 _reports/

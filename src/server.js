@@ -6,7 +6,9 @@ const path = require('node:path');
 const http = require('node:http');
 
 // ── 1. Own .env parser (no dotenv) ──────────────────────────────────────────
-const ENV_PATH = path.join(__dirname, '..', '.env');
+const ENV_PATH = process.env.ENV_FILE
+  ? path.resolve(__dirname, '..', process.env.ENV_FILE)
+  : path.join(__dirname, '..', '.env');
 function loadEnv(filePath) {
   try {
     const lines = fs.readFileSync(filePath, 'utf8').split('\n');
@@ -565,7 +567,9 @@ if (!BOT_TOKEN) {
   (async () => {
     // Start tunnel or use cloud URL
     try {
-      let tunnelUrl = process.env.RENDER_EXTERNAL_URL || process.env.CLOUD_URL || (process.env.RENDER ? 'https://slayders-server.onrender.com' : null);
+      let tunnelUrl = process.env.RENDER_EXTERNAL_URL || process.env.CLOUD_URL
+        || (process.env.RENDER ? 'https://slayders-server.onrender.com' : null)
+        || (process.env.LOCAL_TEST === '1' && process.env.USE_TUNNEL !== '1' ? `http://localhost:${PORT}` : null);
 
       if (!tunnelUrl) {
         const cloudflared = require('cloudflared');
@@ -603,9 +607,11 @@ if (!BOT_TOKEN) {
       }
       setTunnelUrl(tunnelUrl);
 
-      // Publish the new server address to the fixed GitHub Pages site
-      const { publishApi } = require('./publish');
-      publishApi(tunnelUrl).then(() => log('api.json published'), err => log('api.json publish failed:', err.message));
+      // Publish the new server address to the fixed GitHub Pages site (never in LOCAL_TEST!)
+      if (process.env.LOCAL_TEST !== '1') {
+        const { publishApi } = require('./publish');
+        publishApi(tunnelUrl).then(() => log('api.json published'), err => log('api.json publish failed:', err.message));
+      }
 
       // Create bot and set tunnel URL for web app button
       bot = createBot(BOT_TOKEN);

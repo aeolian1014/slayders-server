@@ -6,7 +6,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const DB_DIR = path.join(__dirname, '..', 'data');
-const DB_PATH = path.join(DB_DIR, 'bot.db');
+const DB_PATH = path.join(DB_DIR, process.env.LOCAL_TEST === '1' ? 'test-bot.db' : 'bot.db');
 
 const dbBackup = require('./dbBackup');
 
