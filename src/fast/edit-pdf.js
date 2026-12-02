@@ -272,6 +272,7 @@ async function editPdfInPlace(srcPath, instructions, expandPages, outPdfPath, jo
 
   const outBytes = await pdfDoc.save();
   fs.writeFileSync(outPdfPath, outBytes);
+  console.log(`[edit] pdf ops=${(planOps.ops || []).length} instructions=${JSON.stringify(String(instructions || '').slice(0, 120))}`);
   return outPdfPath;
 }
 

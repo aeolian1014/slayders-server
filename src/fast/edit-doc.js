@@ -66,29 +66,41 @@ async function planOperations(docPreview, mediaList, instructions, expandPages, 
 }
 
 function replaceTextInXmlParagraphs(xml, matchText, replacementText) {
-  if (!matchText) return xml;
+  if (!matchText) return { xml, count: 0 };
   const target = matchText.trim();
   const repl = uz(replacementText || '');
-  // Try direct XML text replacement inside <w:t> or <a:t> first
   const escapedTarget = escXml(target);
   if (xml.includes(escapedTarget)) {
-    return xml.replace(escapedTarget, escXml(repl));
+    return { xml: xml.split(escapedTarget).join(escXml(repl)), count: 1 };
   }
-  // Paragraph-level match when text spans multiple runs (<w:r> or <a:r>)
   const pTag = xml.includes('<w:p') ? 'w:p' : 'a:p';
   const tTag = xml.includes('<w:t') ? 'w:t' : 'a:t';
   const pRe = new RegExp(`<${pTag}\\b[^>]*>[\\s\\S]*?<\\/${pTag}>`, 'g');
-  return xml.replace(pRe, pXml => {
+  let count = 0;
+  const normTarget = target.replace(/\s+/g, ' ').toLowerCase();
+  const out = xml.replace(pRe, pXml => {
     const plain = [...pXml.matchAll(new RegExp(`<${tTag}[^>]*>([\\s\\S]*?)<\\/${tTag}>`, 'g'))]
       .map(m => decodeXml(m[1])).join('');
-    if (!plain.includes(target)) return pXml;
-    const newPlain = plain.replace(target, repl);
+    let newPlain = null;
+    if (plain.includes(target)) {
+      newPlain = plain.split(target).join(repl);
+    } else {
+      const idx = plain.toLowerCase().indexOf(target.toLowerCase());
+      if (idx !== -1) {
+        newPlain = plain.slice(0, idx) + repl + plain.slice(idx + target.length);
+      } else if (plain.replace(/\s+/g, ' ').trim().toLowerCase().includes(normTarget)) {
+        newPlain = plain.replace(/\s+/g, ' ').trim().replace(new RegExp(normTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), repl);
+      }
+    }
+    if (newPlain === null) return pXml;
+    count++;
     let first = true;
     return pXml.replace(new RegExp(`(<${tTag}[^>]*>)([\\s\\S]*?)(<\\/${tTag}>)`, 'g'), (m, a, b, c) => {
       if (first) { first = false; return `${a}${escXml(newPlain)}${c}`; }
       return `${a}${c}`;
     });
   });
+  return { xml: out, count };
 }
 
 function deleteParagraphMatching(xml, matchText) {
@@ -116,10 +128,13 @@ async function editDocx(srcPath, userImages, instructions, expandPages, outDocxP
 
   const mediaFiles = Object.keys(zip.files).filter(f => /^word\/media\//i.test(f)).sort();
   const planOps = await planOperations(paras.join('\n'), mediaFiles, instructions, expandPages, false, jobDir);
+  let applied = 0;
 
   for (const op of (planOps.ops || [])) {
     if (op.op === 'replace_text') {
-      docXml = replaceTextInXmlParagraphs(docXml, op.match, op.replacement);
+      const r = replaceTextInXmlParagraphs(docXml, op.match, op.replacement);
+      docXml = r.xml;
+      applied += r.count;
     } else if (op.op === 'delete_text') {
       docXml = deleteParagraphMatching(docXml, op.match);
     } else if (op.op === 'replace_image' && mediaFiles.length && userImages.length) {
@@ -160,6 +175,7 @@ async function editDocx(srcPath, userImages, instructions, expandPages, outDocxP
   }
 
   zip.file('word/document.xml', docXml);
+  console.log(`[edit] docx ops=${(planOps.ops || []).length} applied=${applied} instructions=${JSON.stringify(instructions.slice(0, 120))}`);
   const outBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
   fs.writeFileSync(outDocxPath, outBuf);
   return outDocxPath;
@@ -173,19 +189,28 @@ async function editPptx(srcPath, userImages, instructions, outPptxPath, jobDir) 
   const preview = [];
   for (const sName of slideNames) {
     const sXml = await zip.file(sName).async('string');
-    const txt = [...sXml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => decodeXml(m[1])).join(' | ');
-    preview.push(`[${path.basename(sName)}] ${txt}`);
+    const paras = [...sXml.matchAll(/<a:p\b[^>]*>[\s\S]*?<\/a:p>/g)]
+      .map(pm => [...pm[0].matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g)].map(t => decodeXml(t[1])).join('').trim())
+      .filter(Boolean);
+    preview.push(`[${path.basename(sName)}] ${paras.join(' | ')}`);
   }
   const mediaFiles = Object.keys(zip.files).filter(f => /^ppt\/media\//i.test(f)).sort();
   const planOps = await planOperations(preview.join('\n'), mediaFiles, instructions, 0, true, jobDir);
+  let applied = 0;
 
   for (const op of (planOps.ops || [])) {
     if (op.op === 'replace_text' || op.op === 'delete_text') {
       for (const sName of slideNames) {
         let sXml = await zip.file(sName).async('string');
-        sXml = op.op === 'replace_text'
-          ? replaceTextInXmlParagraphs(sXml, op.match, op.replacement)
-          : deleteParagraphMatching(sXml, op.match);
+        if (op.op === 'replace_text') {
+          const r = replaceTextInXmlParagraphs(sXml, op.match, op.replacement);
+          sXml = r.xml;
+          applied += r.count;
+        } else {
+          const before = sXml;
+          sXml = deleteParagraphMatching(sXml, op.match);
+          if (sXml !== before) applied++;
+        }
         zip.file(sName, sXml);
       }
     } else if (op.op === 'replace_image' && mediaFiles.length && userImages.length) {
@@ -213,6 +238,7 @@ async function editPptx(srcPath, userImages, instructions, outPptxPath, jobDir) 
     }
   }
 
+  console.log(`[edit] pptx ops=${(planOps.ops || []).length} applied=${applied} instructions=${JSON.stringify(instructions.slice(0, 120))}`);
   const outBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
   fs.writeFileSync(outPptxPath, outBuf);
   return outPptxPath;
@@ -283,4 +309,4 @@ async function build(plan, jobDir, jobId) {
   return pdfFile || outDocx;
 }
 
-module.exports = { build };
+module.exports = { build, editDocx, editPptx, replaceTextInXmlParagraphs };
