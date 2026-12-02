@@ -2201,6 +2201,51 @@ function showPay(p) {
 document.getElementById('topup-open').addEventListener('click', openTopup);
 document.getElementById('topup-close').addEventListener('click', closeTopup);
 
+const PREMIUM_SAMPLES = [
+  { title: 'Car Cards', slides: 5, file: 'samples/premium/car-cards.pptx', thumb: 'samples/premium/car-cards.jpg', tag: 'Avto • Animatsiya' },
+  { title: 'Fighter Jet', slides: 5, file: 'samples/premium/fighter-jet.pptx', thumb: 'samples/premium/fighter-jet.jpg', tag: 'Texnika • 3D effekt' },
+  { title: 'Nescafe', slides: 20, file: 'samples/premium/nescafe.pptx', thumb: 'samples/premium/nescafe.jpg', tag: 'Brend • Marketing' },
+  { title: 'Rang psixologiyasi', slides: 10, file: 'samples/premium/rang-psixologiyasi.pptx', thumb: 'samples/premium/rang-psixologiyasi.jpg', tag: 'Psixologiya • Dizayn' },
+  { title: "Sun'iy intellekt xavflari", slides: 10, file: 'samples/premium/suniy-intellekt.pptx', thumb: 'samples/premium/suniy-intellekt.jpg', tag: 'Texnologiya • AI' },
+];
+
+function buildPremiumSamples() {
+  const grid = document.getElementById('premium-samples-grid');
+  if (!grid || grid.dataset.built) return;
+  grid.dataset.built = '1';
+  grid.innerHTML = '';
+  for (const s of PREMIUM_SAMPLES) {
+    const card = document.createElement('div');
+    card.className = 'premium-card';
+    card.innerHTML = `
+      <div class="premium-thumb-wrap">
+        <img class="premium-thumb" src="${s.thumb}" alt="${s.title}" loading="lazy" />
+        <span class="premium-slide-badge">${s.slides} slayd</span>
+      </div>
+      <div class="premium-card-body">
+        <div class="premium-card-tag">${s.tag}</div>
+        <div class="premium-card-title">${s.title}</div>
+        <div class="premium-card-actions">
+          <a class="btn btn-ghost premium-dl-btn" href="${s.file}" download>📥 Yuklab olish (.pptx)</a>
+          <button type="button" class="btn btn-primary premium-order-btn">💎 Buyurtma berish</button>
+        </div>
+      </div>`;
+    card.querySelector('.premium-order-btn').addEventListener('click', () => {
+      haptic('medium');
+      switchTab('chat');
+      $input.value = `Premium prezentatsiya tayyorla (namuna: ${s.title}). Mavzu: `;
+      $input.focus();
+      autoGrow($input);
+    });
+    grid.appendChild(card);
+  }
+  const homeBanner = document.getElementById('premium-home-banner');
+  if (homeBanner && !homeBanner.dataset.bound) {
+    homeBanner.dataset.bound = '1';
+    homeBanner.addEventListener('click', () => { haptic('light'); switchTab('premium'); });
+  }
+}
+
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    INIT
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
@@ -2220,6 +2265,7 @@ async function init() {
 
   // Build home grid immediately (no API needed)
   buildServiceGrid();
+  buildPremiumSamples();
 
   // Parallel API calls
   await Promise.all([loadMe(), loadHistory()]);
