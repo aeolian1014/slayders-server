@@ -97,7 +97,7 @@ async function extractPageLayout(page, OPS) {
     const prev = segments[segments.length - 1];
     if (prev && Math.abs(prev.y - it.y) <= Math.max(2.5, it.fontSize * 0.4)) {
       const gap = it.x - prev.endX;
-      if (gap <= it.fontSize * 2.5 && gap >= -it.fontSize) {
+      if (gap <= it.fontSize * 1.35 && gap >= -it.fontSize) {
         if (gap > it.fontSize * 0.18 && !prev.text.endsWith(' ') && !it.str.startsWith(' ')) {
           prev.text += ' ';
         }
@@ -189,26 +189,26 @@ async function editPdfInPlace(srcPath, instructions, expandPages, outPdfPath, jo
         }
         if (matchIdx === -1) continue;
 
-        const fullLen = seg.text.length || 1;
-        const segW = Math.max(10, seg.endX - seg.x);
-        const startRatio = matchIdx / fullLen;
-        const matchRatio = target.length / fullLen;
-
-        const patchX = seg.x + segW * startRatio;
-        const patchW = segW * matchRatio;
+        const font = seg.isBold ? boldFont : regFont;
         const fontSize = seg.fontSize;
         const yBase = seg.y;
+        const segW = Math.max(8, seg.endX - seg.x);
+        const prefix = seg.text.slice(0, matchIdx);
+        const matched = seg.text.slice(matchIdx, matchIdx + target.length);
+        const measFull = font.widthOfTextAtSize(seg.text, fontSize) || segW;
+        const scale = segW / measFull;
+        const patchX = seg.x + font.widthOfTextAtSize(prefix, fontSize) * scale;
+        const patchW = Math.max(8, font.widthOfTextAtSize(matched, fontSize) * scale);
 
         const bg = findBgColor(rects, patchX, yBase, patchW, fontSize);
         const txtColor = lum(bg) < 0.45 ? rgb(1, 1, 1) : rgb(0.08, 0.08, 0.1);
-        const font = seg.isBold ? boldFont : regFont;
 
         // Cover old text cleanly with background color
         page.drawRectangle({
-          x: Math.max(0, patchX - 1.5),
-          y: yBase - fontSize * 0.28,
-          width: Math.min(pageW - patchX + 2, patchW + 4),
-          height: fontSize * 1.32,
+          x: Math.max(0, patchX - 2),
+          y: yBase - fontSize * 0.3,
+          width: Math.min(pageW - patchX + 2, patchW + 5),
+          height: fontSize * 1.38,
           color: rgb(bg.r, bg.g, bg.b),
         });
 

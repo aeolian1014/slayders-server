@@ -502,6 +502,37 @@ app.get('/api/jobs/:id/file', (req, res) => {
   res.download(targetFile);
 });
 
+// POST /api/jobs/:id/stage — copy a completed job's output file into uploads/ as an attachment
+app.post('/api/jobs/:id/stage', (req, res) => {
+  const job = db.getJob(req.params.id);
+  if (!job) return res.status(404).json({ error: 'Ish topilmadi' });
+  if (job.user_id !== req.userId) return res.status(403).json({ error: 'Ruxsat yo\'q' });
+  if (job.status !== 'done' || !job.file_path) {
+    return res.status(404).json({ error: 'Fayl hali tayyor emas' });
+  }
+  let targetFile = job.file_path;
+  if (req.body?.preferDocx) {
+    const docxPath = job.file_path.replace(/\.pdf$/i, '.docx');
+    if (fs.existsSync(docxPath)) targetFile = docxPath;
+  }
+  if (!fs.existsSync(targetFile)) {
+    return res.status(404).json({ error: 'Asl fayl topilmadi' });
+  }
+  const userDir = path.join(UPLOAD_ROOT, String(req.userId));
+  fs.mkdirSync(userDir, { recursive: true });
+  const baseName = path.basename(targetFile).replace(/^[a-f0-9]+-/, '');
+  const destPath = path.join(userDir, `${Date.now()}-${baseName}`);
+  fs.copyFileSync(targetFile, destPath);
+  const size = fs.statSync(destPath).size;
+  const ext = path.extname(destPath).toLowerCase();
+  const mime = ext === '.pdf' ? 'application/pdf'
+    : ext === '.docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    : ext === '.pptx' ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    : 'application/octet-stream';
+  const id = db.addAttachment(req.userId, baseName, destPath, mime, size);
+  res.json({ id, name: baseName, size, kind: job.kind });
+});
+
 // POST /api/jobs/:id/cancel — stop running/queued job and refund money/credits
 app.post('/api/jobs/:id/cancel', async (req, res) => {
   const { cancelJob } = require('./jobs');

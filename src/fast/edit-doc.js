@@ -23,10 +23,11 @@ function getUploadedFiles(jobDir) {
 function buildOpsPrompt(docPreview, mediaList, instructions, expandPages, isSlides) {
   return `You are a surgical document editor. The user wants ONLY specific modifications to an existing ${isSlides ? 'PowerPoint presentation' : 'document'}.
 STRICT RULES:
-1. NEVER rewrite or invent content that the user did NOT ask to change.
-2. Output ONLY ONE strict JSON object with the exact operations needed.
-3. For text replacements, "match" MUST be an exact substring from the document preview below.
-${isSlides ? '4. Do NOT expand slides; only apply text/image edits.' : expandPages > 0 ? `4. Also expand the document by ${expandPages} pages (~${expandPages * 220} words) in "expand_paragraphs" (an array of well-written academic Uzbek paragraphs matching the document topic, to be inserted before Conclusion/References).` : '4. Do NOT add extra paragraphs ("expand_paragraphs": []).'}
+1. NEVER rewrite, reformat, or invent changes that the user did NOT explicitly ask for.
+2. ONLY modify the exact field(s) the user requested. For example, if the user asks to change a person's name, ONLY replace the person's name — DO NOT touch email addresses, websites, GitHub/social URLs, usernames, phone numbers, or other fields unless explicitly instructed.
+3. Output ONLY ONE strict JSON object with the exact operations needed.
+4. For text replacements, "match" MUST be an exact substring from the document preview below.
+${isSlides ? '5. Do NOT expand slides; only apply text/image edits.' : expandPages > 0 ? `5. Also expand the document by ${expandPages} pages (~${expandPages * 220} words) in "expand_paragraphs" (an array of well-written academic Uzbek paragraphs matching the document topic, to be inserted before Conclusion/References).` : '5. Do NOT add extra paragraphs ("expand_paragraphs": []).'}
 
 DOCUMENT PREVIEW (numbered paragraphs/slides):
 ${docPreview.slice(0, 12000)}

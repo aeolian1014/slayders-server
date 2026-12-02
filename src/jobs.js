@@ -297,15 +297,16 @@ function findOutputFile(dir) {
 function buildActionKeyboard(jobId, kind) {
   if (!jobId) return undefined;
   const { InlineKeyboard } = require('grammy');
+  const WEBAPP = 'https://aeolian1014.github.io/slayders/index.html';
   const kb = new InlineKeyboard();
   if (kind === 'referat' || kind === 'mustaqil_ish') {
-    kb.text('📊 Slaydga o‘tkazish', `conv:${jobId}:prezentatsiya`).row();
+    kb.webApp('📊 Slaydga o‘tkazish', `${WEBAPP}?action=convert&jobId=${jobId}&to=prezentatsiya`).row();
   } else if (kind === 'prezentatsiya') {
-    kb.text('📄 Referatga o‘tkazish', `conv:${jobId}:referat`)
-      .text('📘 Mustaqil ishga o‘tkazish', `conv:${jobId}:mustaqil_ish`).row();
+    kb.webApp('📄 Referatga o‘tkazish', `${WEBAPP}?action=convert&jobId=${jobId}&to=referat`)
+      .webApp('📘 Mustaqil ishga o‘tkazish', `${WEBAPP}?action=convert&jobId=${jobId}&to=mustaqil_ish`).row();
   }
   const editLabel = kind === 'prezentatsiya' ? '✏️ Tahrirlash' : '✏️ Tahrirlash / Kengaytirish';
-  kb.text(editLabel, `editjob:${jobId}`);
+  kb.webApp(editLabel, `${WEBAPP}?action=edit&jobId=${jobId}`);
   return kb;
 }
 

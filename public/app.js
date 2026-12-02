@@ -2225,8 +2225,35 @@ async function init() {
   await Promise.all([loadMe(), loadHistory()]);
 
   // Show correct initial tab (silent so no double-switch)
-  const qPlan = new URLSearchParams(location.search).get('plan');
-  if (qPlan) {
+  const params = new URLSearchParams(location.search);
+  const qPlan = params.get('plan');
+  const qAction = params.get('action');
+  const qJobId = params.get('jobId');
+  const qTo = params.get('to');
+
+  if (qAction === 'edit' && qJobId) {
+    switchTab('chat', { silent: true });
+    try {
+      const st = await api('POST', '/api/jobs/' + encodeURIComponent(qJobId) + '/stage', { preferDocx: true });
+      state.pendingAttachments.push({ id: st.id, name: st.name, size: st.size });
+      renderAttachments();
+      showBanner(`✏️ Tahrirlash rejimi: "${st.name}" biriktirildi. Faqat nimani o'zgartirish kerakligini yozing.`, 'info', 6000);
+      $input.value = 'Tahrirlash: ';
+      $input.focus();
+      autoGrow($input);
+    } catch (e) {
+      showBanner(e.message || 'Faylni biriktirib bo‘lmadi', 'err', 4000);
+    }
+  } else if (qAction === 'convert' && qJobId && qTo) {
+    switchTab('chat', { silent: true });
+    try {
+      const st = await api('POST', '/api/jobs/' + encodeURIComponent(qJobId) + '/stage', {});
+      const targetLabel = KIND_LABELS[qTo] || qTo;
+      await sendMessage(`Ushbu fayl asosida ${targetLabel} tayyorla`, [{ id: st.id, name: st.name, size: st.size }]);
+    } catch (e) {
+      showBanner(e.message || 'Faylni o‘tkazib bo‘lmadi', 'err', 4000);
+    }
+  } else if (qPlan) {
     switchTab('chat', { silent: true });
     setTimeout(() => {
       const card = document.querySelector(`[data-plan-id="${qPlan}"]`);
