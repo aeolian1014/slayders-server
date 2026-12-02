@@ -1329,8 +1329,67 @@ function renderPlanCard(plan, disabled = false) {
       }
       const row = document.createElement('div');
       row.className = 'plan-sizes-row';
-      Object.entries(ladder[tier].sizes).forEach(([n, p]) => row.appendChild(sizeBtn(tier, Number(n), p, ladder[tier].unit)));
+      const entries = Object.entries(ladder[tier].sizes);
+      entries.forEach(([n, p]) => row.appendChild(sizeBtn(tier, Number(n), p, ladder[tier].unit)));
       sizeBox.appendChild(row);
+
+      if (entries.length > 1 && ladder[tier].unit) {
+        const bounds = (state.me?.sizeBounds || {})[kindKey] || [5, 60];
+        const minS = bounds[0], maxS = bounds[1];
+        const [firstN, firstP] = entries[0];
+        const unitRate = Number(firstP) / Number(firstN);
+        const calcCustomPrice = n => Math.round((n * unitRate) / 100) * 100;
+
+        const customRow = document.createElement('div');
+        customRow.className = 'plan-size-custom';
+
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.inputMode = 'numeric';
+        inp.min = String(minS);
+        inp.max = String(maxS);
+        inp.placeholder = `Boshqa son (${minS}–${maxS} ${ladder[tier].unit})`;
+        inp.className = 'plan-size-input';
+        inp.disabled = disabled;
+
+        const goBtn = document.createElement('button');
+        goBtn.type = 'button';
+        goBtn.className = 'btn btn-primary plan-size-go';
+        goBtn.disabled = true;
+
+        const updateGo = () => {
+          const raw = parseInt(inp.value, 10);
+          if (!raw || raw < 1) {
+            goBtn.disabled = true;
+            goBtn.textContent = 'Boshlash';
+            goBtn.classList.remove('plan-size-low');
+            return;
+          }
+          const clamped = Math.max(minS, Math.min(maxS, raw));
+          const price = calcCustomPrice(clamped);
+          const free = !!state.me?.isAdmin || isFreeKind;
+          goBtn.disabled = disabled;
+          goBtn.classList.toggle('plan-size-low', !free && balance < price);
+          const pTxt = state.me?.isAdmin ? 'bepul (admin)' : isFreeKind ? '1-marta bepul' : som(price) + " so'm";
+          goBtn.innerHTML = `<span>${clamped} ${ladder[tier].unit}</span><span class="plan-size-price">${pTxt}</span>`;
+        };
+        updateGo();
+        inp.addEventListener('input', updateGo);
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && !goBtn.disabled) { e.preventDefault(); goBtn.click(); }
+        });
+        goBtn.addEventListener('click', () => {
+          const raw = parseInt(inp.value, 10);
+          if (!raw) return;
+          const clamped = Math.max(minS, Math.min(maxS, raw));
+          haptic('medium');
+          startPlan(plan.id, card, tier, clamped);
+        });
+
+        customRow.appendChild(inp);
+        customRow.appendChild(goBtn);
+        sizeBox.appendChild(customRow);
+      }
     };
     if (isDeck) { group('⚡ Oddiy — ~2 daqiqa', 'ordinary'); group('💎 Premium — tez kunda', 'premium'); }
     else group(Object.keys(ladder.ordinary.sizes).length > 1 ? 'Hajmni tanlang' : '', 'ordinary');

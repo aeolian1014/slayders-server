@@ -8,10 +8,16 @@ const fs = require('node:fs');
 const DB_DIR = path.join(__dirname, '..', 'data');
 const DB_PATH = path.join(DB_DIR, 'bot.db');
 
+const dbBackup = require('./dbBackup');
+
 // Ensure data/ directory exists
 fs.mkdirSync(DB_DIR, { recursive: true });
 
+// Restore persistent cloud snapshot before opening SQLite (when DB_GIST_ID + DB_GIST_TOKEN are set)
+dbBackup.restoreSync(DB_PATH);
+
 const db = new DatabaseSync(DB_PATH);
+dbBackup.attachBackup(db, DB_PATH);
 
 // Enable WAL for better concurrency
 db.exec('PRAGMA journal_mode=WAL;');

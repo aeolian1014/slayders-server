@@ -10,7 +10,7 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 
 function countFromSize(plan) {
   const m = /(\d+)/.exec(String(plan.size || ''));
-  return Math.max(10, Math.min(100, m ? +m[1] : 50));
+  return Math.max(5, Math.min(150, m ? +m[1] : 50));
 }
 
 function prompt(plan, attachText, n, part, parts) {

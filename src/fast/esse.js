@@ -42,7 +42,7 @@ const TITLES = [
   { id: 'H4', t: 'Xulosa: Umumiy xulosa va tavsiyalar', w: 170, brief: 'summary of the argument and 3-4 concrete recommendations; no new facts' },
 ];
 
-function numberedPrompt(plan, attachText, sec) {
+function numberedPrompt(plan, attachText, sec, targetWords) {
   return `You are an expert Uzbek university essay writer. Write ONE section of an evidence-based essay (esse). Output PLAIN TEXT only: the section text, nothing else (no heading, no markdown).
 
 ${orderBlock(plan, attachText)}
@@ -51,7 +51,7 @@ ${langSpec(plan)}
 THE WHOLE ESSAY HAS THESE SECTIONS (others are written at the same time by someone else, do not repeat them):
 ${TITLES.map(s => `- ${s.t}: ${s.brief}`).join('\n')}
 
-YOUR SECTION: "${sec.t}" — about ${sec.w} words, in 2-3 paragraphs separated by a blank line.
+YOUR SECTION: "${sec.t}" — about ${targetWords} words, in 2-3 paragraphs separated by a blank line.
 WRITING RULES: fluent academic Uzbek prose, natural varied sentences, no lists, no bullets, no numbering; decimals use a comma (2,5).`;
 }
 
@@ -86,15 +86,20 @@ async function buildMini(plan, jobDir, attachText) {
 }
 
 async function buildNumbered(plan, jobDir, attachText) {
-  const got = await Promise.all(TITLES.map(sec => ask(numberedPrompt(plan, attachText, sec), {
-    jobDir, tag: sec.id, timeoutSec: 70, hedgeS: 38, maxLaunch: 3,
-    accept: t => {
-      const bl = parseBlocks(t).map(b => b.t === 'p' ? b.text : b.t === 'ul' ? b.items.join('. ') : '').filter(Boolean);
-      const n = bl.reduce((a, p) => a + words(p), 0);
-      if (n < 20) throw new Error('too short (' + n + ')');
-      return { value: bl.map(p => p.replace(/\*\*/g, '')), complete: n >= sec.w * 0.5 };
-    },
-  })));
+  const m = /(\d+)/.exec(String(plan.size || ''));
+  const scale = m ? Math.max(1, Math.min(10, parseInt(m[1], 10)) / 3) : 1;
+  const got = await Promise.all(TITLES.map(sec => {
+    const targetWords = Math.round(sec.w * scale);
+    return ask(numberedPrompt(plan, attachText, sec, targetWords), {
+      jobDir, tag: sec.id, timeoutSec: 70, hedgeS: 38, maxLaunch: 3,
+      accept: t => {
+        const bl = parseBlocks(t).map(b => b.t === 'p' ? b.text : b.t === 'ul' ? b.items.join('. ') : '').filter(Boolean);
+        const n = bl.reduce((a, p) => a + words(p), 0);
+        if (n < 20) throw new Error('too short (' + n + ')');
+        return { value: bl.map(p => p.replace(/\*\*/g, '')), complete: n >= targetWords * 0.5 };
+      },
+    });
+  }));
   const topic = uz(field(plan.topic || plan.title, 200));
   const titleText = /\besse\b/i.test(topic) ? topic.toUpperCase() : `${topic.toUpperCase()} MAVZUSIDA ESSE`;
   const ch = [D.P(titleText, { size: 28, bold: true, align: 'c', line: 276, after: 200 })];

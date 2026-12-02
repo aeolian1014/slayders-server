@@ -48,7 +48,7 @@ function pagesFromSize(plan, def) {
   const r = /(\d+)\s*[-–—]\s*(\d+)/.exec(s);
   let n = r ? (+r[1] + +r[2]) / 2 : (/(\d+)/.exec(s) || [])[1] ? +(/(\d+)/.exec(s))[1] : def;
   if (/so['‘’ʻ]?z|word/i.test(s) && n > 200) n = n / WORDS_PER_PAGE + 4;
-  return Math.max(10, Math.min(40, Math.round(n || def)));
+  return Math.max(5, Math.min(60, Math.round(n || def)));
 }
 
 /** contiguous split of weights into <= k groups minimising the heaviest group */
@@ -272,7 +272,8 @@ async function build(plan, jobDir, attachText, kind) {
   const t0 = Date.now(), sec = () => Math.round((Date.now() - t0) / 1000);
   const isRef = kind === 'referat';
   const pages = pagesFromSize(plan, isRef ? 25 : 20);
-  const W = Math.round((pages - FIXED_PAGES) * WORDS_PER_PAGE * 1.1); // models write ~15% less than asked
+  // Cover page (Titul varag'i) is excluded from requested page count; 4 inner structural pages remain.
+  const W = Math.max(400, Math.round((pages - (FIXED_PAGES - 1)) * WORDS_PER_PAGE * 1.1)); // models write ~15% less than asked
 
   const imgsP = collectPaperImages(plan, jobDir).catch(() => []);
   const refsP = writeRefs(plan, null, attachText, jobDir).catch(e => { console.warn('[fast] refs failed:', e.message); return null; });

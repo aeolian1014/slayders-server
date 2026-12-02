@@ -161,7 +161,7 @@ app.use('/api', authMiddleware);
 // ── 6. Routes ────────────────────────────────────────────────────────────────
 const { chat }          = require('./chat');
 const { enqueueJob, getQueuePosition, premiumBusy } = require('./jobs');
-const { LADDERS, ladderFor, nearestSize, priceFor, sizeText } = require('./pricing');
+const { LADDERS, ladderFor, nearestSize, priceFor, sizeText, clampCustomSize } = require('./pricing');
 
 // GET /api/me
 app.get('/api/me', (req, res) => {
@@ -183,6 +183,7 @@ app.get('/api/me', (req, res) => {
     isAdmin: require('./admins').isAdmin(req.userId),
     ladders: LADDERS, // per kind: sizes and so'm (presentations also have a premium tier)
     aliases: { boshqa: 'mustaqil_ish', mini_esse: 'esse', asoslangan_esse: 'esse' },
+    sizeBounds: require('./pricing').SIZE_BOUNDS,
     usedFreeKinds: db.getUsedFreeKinds(req.userId),
     referral: {
       count: refStats.count,
@@ -398,7 +399,7 @@ app.post('/api/plan/:id/start', (req, res) => {
   } else if (ladder) {
     const kind = plan.json.kind;
     const asked = parseInt(req.body?.size, 10);
-    slides = ladder.sizes[asked] ? asked : nearestSize(kind, tier, plan.json.size);
+    slides = asked > 0 ? clampCustomSize(kind, tier, asked) : nearestSize(kind, tier, plan.json.size);
     const isAdmin = require('./admins').isAdmin(req.userId);
     const isKindFree = !db.hasUsedFreeForKind(req.userId, kind); // first successful done file of each kind is free!
     const refCredits = db.getReferralCredits(req.userId);

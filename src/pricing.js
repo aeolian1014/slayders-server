@@ -38,8 +38,39 @@ function nearestSize(kind, tier, planSize) {
   return sizes.reduce((best, s) => (Math.abs(s - want) < Math.abs(best - want) ? s : best), sizes[0]);
 }
 
-/** @returns {number} so'm for this kind, tier and size; 0 when that size is not sold */
-const priceFor = (kind, tier, size) => { const l = ladderFor(kind, tier); return (l && l.sizes[size]) || 0; };
+const SIZE_BOUNDS = {
+  prezentatsiya: { min: 5, max: 35 },
+  referat: { min: 5, max: 60 },
+  mustaqil_ish: { min: 5, max: 60 },
+  test: { min: 5, max: 150 },
+  esse: { min: 1, max: 10 },
+};
+
+function clampCustomSize(kind, tier, size) {
+  const k = kindKey(kind);
+  const b = SIZE_BOUNDS[k];
+  const n = Math.round(Number(size) || 0);
+  if (!b || !n) return nearestSize(kind, tier, size);
+  return Math.max(b.min, Math.min(b.max, n));
+}
+
+/** Per-unit rate from the FIRST suggestion button (e.g. 10 slayd = 5000 -> 500/slayd). */
+function unitRateFor(kind, tier = 'ordinary') {
+  const l = ladderFor(kind, tier);
+  if (!l) return 0;
+  const firstSize = Math.min(...Object.keys(l.sizes).map(Number));
+  return l.sizes[firstSize] / firstSize;
+}
+
+/** @returns {number} so'm for this kind, tier and size (preset bundle price if in ladder, else custom size * first-option unit rate) */
+function priceFor(kind, tier, size) {
+  const l = ladderFor(kind, tier);
+  if (!l) return 0;
+  if (l.sizes[size]) return l.sizes[size];
+  const s = clampCustomSize(kind, tier, size);
+  if (l.sizes[s]) return l.sizes[s];
+  return Math.round((s * unitRateFor(kind, tier)) / 100) * 100;
+}
 
 /** The "size" line the engines read back from the plan. */
 function sizeText(kind, tier, size) {
@@ -59,4 +90,4 @@ function editPrice(editCount = 0, expandPages = 0) {
   return modCost + expCost || 1000;
 }
 
-module.exports = { LADDERS, ladderFor, nearestSize, priceFor, sizeText, sizeNumber, editPrice };
+module.exports = { LADDERS, SIZE_BOUNDS, ladderFor, nearestSize, clampCustomSize, unitRateFor, priceFor, sizeText, sizeNumber, editPrice };

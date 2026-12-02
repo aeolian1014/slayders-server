@@ -10,8 +10,9 @@ const ICONS = ['LuLightbulb', 'LuTarget', 'LuUsers', 'LuTrendingUp', 'LuChartBar
 
 function sizeToCount(size) {
   const m = /(\d+)/.exec(String(size || ''));
-  const n = m ? parseInt(m[1], 10) : 12;
-  return Math.max(8, Math.min(20, n));
+  const n = m ? parseInt(m[1], 10) : 10;
+  // Cover (1st) and "E'tiboringiz uchun rahmat!" (last) slides do not count toward requested slides.
+  return Math.max(7, Math.min(37, n + 2));
 }
 
 function extractPlanItems(details) {
