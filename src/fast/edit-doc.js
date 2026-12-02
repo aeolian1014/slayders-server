@@ -267,12 +267,15 @@ async function build(plan, jobDir, jobId) {
     return outPptx;
   }
 
-  const outDocx = path.join(outDir, baseName + '.docx');
-  if (ext === '.docx') {
-    await editDocx(srcFile, images, instructions, expandPages, outDocx, jobDir);
-  } else {
-    await editPdfAsDocx(srcFile, instructions, expandPages, outDocx, jobDir);
+  if (ext === '.pdf') {
+    const { editPdfInPlace } = require('./edit-pdf');
+    const outPdf = path.join(outDir, baseName + '.pdf');
+    await editPdfInPlace(srcFile, instructions, expandPages, outPdf, jobDir, planOperations);
+    return outPdf;
   }
+
+  const outDocx = path.join(outDir, baseName + '.docx');
+  await editDocx(srcFile, images, instructions, expandPages, outDocx, jobDir);
 
   const { convertDocxToPdf } = require('./index');
   const pdfFile = await convertDocxToPdf(outDocx);
