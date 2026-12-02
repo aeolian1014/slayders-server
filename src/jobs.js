@@ -179,6 +179,35 @@ async function runJob(jobId) {
         for (const a of inputs) attachText += '--- ' + a.name + ' ---\n' + String(await extractText(a)).replace(/={3,}/g, '--').slice(0, 4000) + '\n';
       }
       let file;
+      if (job.tier === 'premium' && isDeck && !process.env.ANTHROPIC_API_KEY) {
+        updateJob(jobId, { status: 'manual_pending' });
+        await sendText(job.user_id, '💎 Premium taqdimot buyurtmangiz qabul qilindi! Mutaxassisimiz uni maksimal sifatda tayyorlab, tayyor bo‘lishi bilan shu yerga yuboradi.');
+        const adminId = parseInt(process.env.ADMIN_ID, 10);
+        if (_bot && adminId) {
+          const u = require('./db').getUser(job.user_id);
+          const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+          const uName = u ? `${u.first_name || ''} ${u.username ? '(@' + u.username + ')' : ''}`.trim() : String(job.user_id);
+          const msg = `💎 <b>YANGI PREMIUM BUYURTMA</b>\n\n`
+            + `🆔 Job: <code>#${jobId}</code>\n`
+            + `👤 Mijoz: ${esc(uName)} (<code>${job.user_id}</code>)\n`
+            + `📌 Mavzu: <b>${esc(plan.json.title || 'Taqdimot')}</b>\n`
+            + `📊 Hajm: ${esc(plan.json.size || '—')}\n`
+            + `🌐 Til: ${esc(plan.json.language || 'o‘zbek')}\n`
+            + `📝 Tafsilot: ${esc(plan.json.details || '—')}\n`
+            + `💰 To‘lov: ${(job.price || 0).toLocaleString('ru-RU')} so‘m\n\n`
+            + `👉 Tayyor <b>.pptx / .pdf</b> faylni shu xabarga <b>Reply (javob)</b> qilib yuboring — bot uni avtomatik mijozga yetkazadi!`;
+          try {
+            await _bot.api.sendMessage(adminId, msg, { parse_mode: 'HTML' });
+            for (const a of inputs) {
+              if (fs.existsSync(a.path)) {
+                const { InputFile } = require('grammy');
+                await _bot.api.sendDocument(adminId, new InputFile(a.path, a.name), { caption: `📎 #${jobId} ilova` }).catch(() => {});
+              }
+            }
+          } catch (e) { console.error('[jobs] Failed to notify admin for manual premium:', e.message); }
+        }
+        return;
+      }
       if (job.tier === 'premium' && isDeck) {
         await sendText(job.user_id, '💎 Premium taqdimot tayyorlanmoqda. Bu 10–15 daqiqa vaqt oladi — tayyor bo‘lishi bilan shu yerga yuboramiz.');
         try {

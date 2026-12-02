@@ -254,6 +254,32 @@ function createBot(token) {
     const mime = ctx.message.document?.mime_type || 'image/jpeg';
     const isImage = !isDoc || mime.startsWith('image/');
 
+    // Admin replying to a manual Premium order notification with the finished .pptx / .pdf file
+    const replyTxt = ctx.message.reply_to_message?.text || ctx.message.reply_to_message?.caption || '';
+    const premMatch = isDoc && require('./admins').isAdmin(ctx.from.id) && /Job:\s*#?([a-f0-9]+)/i.exec(replyTxt);
+    if (premMatch) {
+      const jobId = premMatch[1];
+      const job = db.getJob(jobId);
+      if (!job) return ctx.reply(`❌ Buyurtma topilmadi (#${jobId}).`);
+      try {
+        const file = await ctx.getFile();
+        const fileUrl = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
+        const outDir = path.join(__dirname, '..', 'jobs', jobId, 'out');
+        fs.mkdirSync(outDir, { recursive: true });
+        const origName = ctx.message.document.file_name || `premium_${jobId}${path.extname(file.file_path) || '.pptx'}`;
+        const outPath = path.join(outDir, origName.replace(/[^a-zA-Z0-9._-]/g, '_'));
+        const res = await fetch(fileUrl);
+        fs.writeFileSync(outPath, Buffer.from(await res.arrayBuffer()));
+        db.updateJob(jobId, { status: 'done', file_path: outPath, finished_at: new Date().toISOString() });
+        const plan = db.getPlanById(job.plan_id);
+        const title = plan?.json?.title || 'Premium taqdimot';
+        await require('./jobs').deliverFile(job.user_id, outPath, title, jobId, job.kind || 'prezentatsiya');
+        return ctx.reply(`✅ Tayyor Premium fayl mijozga (${job.user_id}) muvaffaqiyatli yuborildi!`);
+      } catch (e) {
+        return ctx.reply(`❌ Yuborishda xato: ${e.message}`);
+      }
+    }
+
     const p = pay.receipt(ctx.from.id);
     if (p && isImage) {
       const uname = ctx.from.username ? '@' + ctx.from.username : 'mavjud emas';

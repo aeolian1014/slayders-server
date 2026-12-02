@@ -1286,10 +1286,10 @@ function renderPlanCard(plan, disabled = false) {
 
   const sizeBtn = (tier, size, price, unit) => {
     const b = document.createElement('button');
-    const free = !!state.me?.isAdmin || isFreeKind;
+    const free = !!state.me?.isAdmin || (tier !== 'premium' && isFreeKind);
     b.className = 'btn btn-primary plan-size-btn' + (!free && balance < price ? ' plan-size-low' : '');
     const single = !unit; // krossvord, SWOT, T-chizma: one size, only the price matters
-    const labelPrice = state.me?.isAdmin ? 'bepul (admin)' : isFreeKind ? '1-marta bepul' : som(price) + " so'm";
+    const labelPrice = state.me?.isAdmin ? 'bepul (admin)' : (tier !== 'premium' && isFreeKind) ? '1-marta bepul' : som(price) + " so'm";
     b.innerHTML = `<span>${single ? 'Boshlash' : size + ' ' + unit}</span><span class="plan-size-price">${labelPrice}</span>`;
     b.disabled = disabled;
     b.addEventListener('click', () => { haptic('medium'); startPlan(plan.id, card, tier, size); });
@@ -1367,10 +1367,10 @@ function renderPlanCard(plan, disabled = false) {
           }
           const clamped = Math.max(minS, Math.min(maxS, raw));
           const price = calcCustomPrice(clamped);
-          const free = !!state.me?.isAdmin || isFreeKind;
+          const free = !!state.me?.isAdmin || (tier !== 'premium' && isFreeKind);
           goBtn.disabled = disabled;
           goBtn.classList.toggle('plan-size-low', !free && balance < price);
-          const pTxt = state.me?.isAdmin ? 'bepul (admin)' : isFreeKind ? '1-marta bepul' : som(price) + " so'm";
+          const pTxt = state.me?.isAdmin ? 'bepul (admin)' : (tier !== 'premium' && isFreeKind) ? '1-marta bepul' : som(price) + " so'm";
           goBtn.innerHTML = `<span>${clamped} ${ladder[tier].unit}</span><span class="plan-size-price">${pTxt}</span>`;
         };
         updateGo();
@@ -1391,7 +1391,7 @@ function renderPlanCard(plan, disabled = false) {
         sizeBox.appendChild(customRow);
       }
     };
-    if (isDeck) { group('⚡ Oddiy — ~2 daqiqa', 'ordinary'); group('💎 Premium — tez kunda', 'premium'); }
+    if (isDeck) { group('⚡ Oddiy — ~2 daqiqa', 'ordinary'); group('💎 Premium — eksklyuziv (admin)', 'premium'); }
     else group(Object.keys(ladder.ordinary.sizes).length > 1 ? 'Hajmni tanlang' : '', 'ordinary');
   }
 
@@ -1435,7 +1435,7 @@ function jobStepStates(job) {
   if (status === 'queued') {
     return ['active', 'pending', 'pending', 'pending'];
   }
-  if (status === 'running') {
+  if (status === 'running' || status === 'manual_pending') {
     // steps 0,1 done, step 2 active, step 3 pending
     return ['done', 'done', 'active', 'pending'];
   }

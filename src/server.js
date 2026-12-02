@@ -401,7 +401,7 @@ app.post('/api/plan/:id/start', (req, res) => {
     const asked = parseInt(req.body?.size, 10);
     slides = asked > 0 ? clampCustomSize(kind, tier, asked) : nearestSize(kind, tier, plan.json.size);
     const isAdmin = require('./admins').isAdmin(req.userId);
-    const isKindFree = !db.hasUsedFreeForKind(req.userId, kind); // first successful done file of each kind is free!
+    const isKindFree = tier !== 'premium' && !db.hasUsedFreeForKind(req.userId, kind); // first successful done file of each kind (ordinary) is free!
     const refCredits = db.getReferralCredits(req.userId);
 
     let isFree = false;
