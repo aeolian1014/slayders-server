@@ -1334,8 +1334,8 @@ function renderPlanCard(plan, disabled = false) {
       sizeBox.appendChild(row);
 
       if (entries.length > 1 && ladder[tier].unit) {
-        const bounds = (state.me?.sizeBounds || {})[kindKey] || [5, 60];
-        const minS = bounds[0], maxS = bounds[1];
+        const bounds = (state.me?.sizeBounds || {})[kindKey] || { min: 5, max: 60 };
+        const minS = bounds.min ?? 5, maxS = bounds.max ?? 60;
         const [firstN, firstP] = entries[0];
         const unitRate = Number(firstP) / Number(firstN);
         const calcCustomPrice = n => Math.round((n * unitRate) / 100) * 100;
